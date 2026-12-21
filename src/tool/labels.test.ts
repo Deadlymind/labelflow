@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { sheet, layout } from "./labels";
+import { sheet, layout, mergeLine, printRows, sourceOrder } from "./labels";
 test("row cleanup preserves leading zeroes and removes blanks", () => {
   expect(sheet([["id", "name"], [], ["001"]]).rows).toEqual([["001", ""]]);
   expect(() => sheet([[]])).toThrow();
@@ -10,4 +10,41 @@ test("label geometry leaves exact margins", () => {
   expect(pos.x + m.cellW).toBeCloseTo(198);
   expect(pos.y + m.cellH).toBeCloseTo(285);
   expect(layout("Certificates", false, 10, 0).width).toBe(297);
+});
+test("pre-cut labels have fixed pitch regardless of custom margins", () => {
+  const letter = layout("Labels", false, 24, 10, "letter");
+  expect(letter.width).toBeCloseTo(215.9);
+  expect(letter.count).toBe(30);
+  expect(letter.xy(0).y).toBeCloseTo(12.7);
+  expect(letter.xy(1).x - letter.xy(0).x).toBeCloseTo(69.85);
+  expect(letter.xy(29).y + letter.cellH).toBeCloseTo(266.7);
+  const a4 = layout("Labels", true, 10, 10, "a4");
+  expect(a4.count).toBe(21);
+  expect(a4.xy(0).x).toBeCloseTo(7.25);
+  expect(a4.xy(20).y + a4.cellH).toBeCloseTo(281.85);
+  expect(layout("Labels", false, 0, 0, "shipping").cellW).toBe(101.6);
+  expect(layout("Certificates", false, 10, 0, "letter").count).toBe(1);
+});
+test("merge text is literal and replacement values are never expanded", () => {
+  expect(mergeLine("{2} / {1}-{3}", ["001", "$&{1}"])).toBe("$&{1} / 001-");
+});
+test("sorting filtered rows is numeric, reversible and non-destructive", () => {
+  const rows = [
+    ["10", "A"],
+    ["2", "A"],
+    ["2", "B"],
+    ["2", "A"],
+  ];
+  const order = { ...sourceOrder, sort: 0, unique: true, query: " a " };
+  expect(printRows(rows, order)).toEqual([rows[1], rows[0]]);
+  expect(printRows(rows, { ...order, reverse: true })).toEqual(
+    rows.slice(0, 2),
+  );
+  expect(printRows(rows, sourceOrder)).toEqual(rows);
+  expect(rows[0][0]).toBe("10");
+});
+test("ragged input is padded and excessive data is rejected intact", () => {
+  expect(sheet([["A"], ["01", "02"]]).headers).toEqual(["A", "Column 2"]);
+  expect(() => sheet([["A"], Array(81).fill("x")])).toThrow();
+  expect(() => sheet([["A"], ["a".repeat(251)]])).toThrow();
 });
