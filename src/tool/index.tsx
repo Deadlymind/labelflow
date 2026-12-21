@@ -17,6 +17,7 @@ import {
   SheetError,
   layout,
   printRows,
+  searchFilter,
   sourceOrder,
   type Style,
   type Stock,
@@ -76,6 +77,8 @@ export default function LabelFlow() {
     turn(0);
     setOrder({ ...order, ...patch });
   };
+  const search = (query: string) =>
+    filter(searchFilter(query, lang, imported ? undefined : records.rows));
   const edit = (patch: Partial<Settings>) => {
     turn(0);
     change((old) => ({ ...old, ...patch }));
@@ -442,7 +445,7 @@ export default function LabelFlow() {
                   className="field"
                   translate="no"
                   value={order.query}
-                  onChange={(e) => filter({ query: e.target.value })}
+                  onChange={(e) => search(e.target.value)}
                 />
               </Field>
               <Field label="Sort by">

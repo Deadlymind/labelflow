@@ -34,8 +34,24 @@ export function sheet(rows: string[][]) {
   };
 }
 
+function matchesQuery(row: string[], query: string, lang?: string) {
+  return row.some((value) => value.toLocaleLowerCase(lang).includes(query));
+}
+
+export function searchFilter(query: string, lang?: string, sample?: string[][]) {
+  // Only the sample changes its text on a locale switch. Keep its matching
+  // source positions until the next search, before sorting or deduplication.
+  const needle = query.trim().toLocaleLowerCase(lang);
+  return {
+    query,
+    sampleMatches: needle
+      ? sample?.map((row) => matchesQuery(row, needle, lang))
+      : undefined,
+  };
+}
+
 export const sourceOrder = {
-  query: "",
+  ...searchFilter(""),
   sort: -1,
   unique: false,
   reverse: false,
@@ -47,9 +63,12 @@ export function printRows(
 ) {
   const query = options.query.trim().toLocaleLowerCase(lang);
   const seen = new Set<string>();
-  const filtered = rows.filter((row) => {
-    if (query && !row.some((v) => v.toLocaleLowerCase(lang).includes(query)))
-      return false;
+  const filtered = rows.filter((row, index) => {
+    if (query) {
+      const matches =
+        options.sampleMatches?.[index] ?? matchesQuery(row, query, lang);
+      if (!matches) return false;
+    }
     if (options.unique) {
       const key = JSON.stringify(row);
       if (seen.has(key)) return false;

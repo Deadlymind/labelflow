@@ -1,5 +1,12 @@
 import { test, expect } from "vitest";
-import { sheet, layout, mergeLine, printRows, sourceOrder } from "./labels";
+import {
+  sheet,
+  layout,
+  mergeLine,
+  printRows,
+  searchFilter,
+  sourceOrder,
+} from "./labels";
 test("row cleanup preserves leading zeroes and removes blanks", () => {
   expect(sheet([["id", "name"], [], ["001"]]).rows).toEqual([["001", ""]]);
   expect(() => sheet([[]])).toThrow();
@@ -61,5 +68,29 @@ test("filtering follows the selected language and preserves cell text", () => {
   ]);
   expect(printRows(rows, { ...sourceOrder, query: "ipek" }, "tr")).toEqual([
     ["İpek"],
+  ]);
+});
+test("sample searches keep matching rows through translation and sorting", () => {
+  const en = [["3", "Speaker"], ["1", "Guest"], ["2", "Speaker"]];
+  const ar = [["3", "متحدثة"], ["1", "ضيف"], ["2", "متحدثة"]];
+  const order = { ...sourceOrder, ...searchFilter(" Speaker ", "en", en) };
+  expect(order.query).toBe(" Speaker ");
+  expect(printRows(ar, order, "ar")).toEqual([ar[0], ar[2]]);
+  const sorted = { ...order, sort: 0, unique: true };
+  expect(printRows(ar, sorted, "ar")).toEqual([ar[2], ar[0]]);
+  const edited = { ...sorted, ...searchFilter("ضيف", "ar", ar) };
+  expect(printRows(en, edited, "en")).toEqual([en[1]]);
+  expect(printRows(ar, { ...edited, ...sourceOrder }, "ar")).toEqual(ar);
+});
+test("sample misses stay empty and imported searches use literal data", () => {
+  const en = [["Speaker"], ["Guest"]];
+  const ar = [["متحدثة"], ["ضيف"]];
+  const miss = { ...sourceOrder, ...searchFilter("ضيف", "en", en) };
+  expect(printRows(ar, miss, "ar")).toEqual([]);
+  const clear = { ...miss, ...searchFilter("", "ar", ar) };
+  expect(printRows(ar, clear, "ar")).toEqual(ar);
+  const imported = { ...sourceOrder, ...searchFilter("Speaker", "en") };
+  expect(printRows([["ضيف"], ["Speaker"]], imported, "ar")).toEqual([
+    ["Speaker"],
   ]);
 });
