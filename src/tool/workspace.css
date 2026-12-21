@@ -60,6 +60,12 @@
 .bench-field > * {
   font-weight: 450;
 }
+.bench-field > span {
+  font-weight: inherit;
+}
+.bench :is(.field, th, td, option) {
+  font-family: "DM Sans Variable", "Loadout Script", system-ui, sans-serif;
+}
 .bench-field input[type="range"] {
   width: 100%;
   min-height: 28px;
@@ -211,7 +217,7 @@
 }
 .bench code,
 .bench output {
-  font: 13px/1.4 var(--mono);
+  font: 13px/1.4 var(--mono), "Loadout Script";
   color: var(--muted);
 }
 .bench details {
@@ -364,7 +370,7 @@
   }
 }
 .bench .sheet-count {
-  font-family: var(--mono);
+  font-family: var(--mono), "Loadout Script";
   font-variant-numeric: tabular-nums;
   font-size: 0.875rem;
 }

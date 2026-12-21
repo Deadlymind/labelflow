@@ -48,3 +48,18 @@ test("ragged input is padded and excessive data is rejected intact", () => {
   expect(() => sheet([["A"], Array(81).fill("x")])).toThrow();
   expect(() => sheet([["A"], ["a".repeat(251)]])).toThrow();
 });
+test("only missing headers are marked for localization", () => {
+  const data = sheet([["Column 1", "", "Role"], ["Guest", "001", "Host"]]);
+  expect(data.headers).toEqual(["Column 1", "Column 2", "Role"]);
+  expect(data.generated).toEqual([false, true, false]);
+  expect(data.rows).toEqual([["Guest", "001", "Host"]]);
+});
+test("filtering follows the selected language and preserves cell text", () => {
+  const rows = [["IŞIK"], ["İpek"]];
+  expect(printRows(rows, { ...sourceOrder, query: "ışık" }, "tr")).toEqual([
+    ["IŞIK"],
+  ]);
+  expect(printRows(rows, { ...sourceOrder, query: "ipek" }, "tr")).toEqual([
+    ["İpek"],
+  ]);
+});

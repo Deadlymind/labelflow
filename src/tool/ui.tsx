@@ -1,5 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Upload, Download, RotateCcw } from "lucide-react";
+import { t } from "@/i18n";
+import { SheetError } from "./labels";
 import "./workspace.css";
 export function Work({
   title,
@@ -45,7 +47,7 @@ export function Work({
         {actions}
       </div>
       {error && (
-        <p className="bench-error" role="alert">
+        <p className="bench-error" role="alert" translate="no">
           {error}
         </p>
       )}
@@ -159,7 +161,7 @@ export function Field({
 }) {
   return (
     <label className="bench-field">
-      {label}
+      <span translate="no">{t(label)}</span>
       {children}
     </label>
   );
@@ -189,5 +191,5 @@ export function Tabs({
   );
 }
 export function describe(e: unknown) {
-  return e instanceof Error ? e.message : "Unable to open this file.";
+  return e instanceof SheetError ? e.message : "Unable to open this file.";
 }
