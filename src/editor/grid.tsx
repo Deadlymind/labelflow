@@ -227,7 +227,7 @@ export const Grid = memo(function Grid({ table, rows, order, copies, marks, focu
         </thead>
         <tbody data-user-content="">
           {first > 0 && (
-            <tr aria-hidden="true">
+            <tr>
               <td colSpan={columns.length + 2} style={{ height: first * tall, padding: 0 }} />
             </tr>
           )}
@@ -286,7 +286,7 @@ export const Grid = memo(function Grid({ table, rows, order, copies, marks, focu
             );
           })}
           {last < rows.length && (
-            <tr aria-hidden="true">
+            <tr>
               <td colSpan={columns.length + 2} style={{ height: (rows.length - last) * tall, padding: 0 }} />
             </tr>
           )}

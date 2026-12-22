@@ -84,7 +84,7 @@ export function Press({ ready, printed, count, leftwards, children }: Props) {
     <div className="press" ref={root}>
       <div className="press-strip" aria-hidden="true">
         <div className="press-shadow" />
-        <svg className="press-roll" viewBox={`${-radius} 0 ${2 * radius} ${thick}`}>
+        <svg className="press-roll" viewBox={`${-radius} 0 ${2 * radius} ${thick}`} aria-hidden="true">
           <rect className="press-stick" x={-6} y={-13} width={12} height={40} rx={1.5} />
           <path className="press-body" d={outline(thick)} />
           <path ref={labels} className="press-turn" />

@@ -12,7 +12,7 @@ import { tableFiles } from "@/label/open";
 import { addPicture, hasPicture, type Picture } from "@/label/pictures";
 import { spotOf } from "@/label/place";
 import { addColumn, addRow, parseText, pasteCells, type Row, removeRows, setCell, switchRows, toCsv } from "@/label/table";
-import { useFonts, usePictures } from "@/ui/label-canvas";
+import { useAwake, useFonts, usePictures } from "@/ui/label-canvas";
 import { measure, reasonOf } from "@/ui/words";
 import { useLocale } from "@/use-locale";
 import { type Bench, BenchContext, type Popup, type Tab, useStable } from "./bench";
@@ -110,8 +110,9 @@ export function Editor() {
   const checks = useChecks(plan.ready, jobs, numbering);
   const fonts = useFonts();
   const pictures = usePictures();
+  const awake = useAwake();
   // biome-ignore lint/correctness/useExhaustiveDependencies: letters and pictures that arrive change what fits
-  const marked = useMemo(() => new Set(frontRow ? inspect(ready, values, ruler, hasPicture).map((finding) => finding.part) : []), [ready, values, frontRow, fonts, pictures]);
+  const marked = useMemo(() => new Set(frontRow && awake ? inspect(ready, values, ruler, hasPicture).map((finding) => finding.part) : []), [ready, values, frontRow, awake, fonts, pictures]);
   const missing = useMemo(() => strangers(plan.design, table.columns), [plan.design, table.columns]);
 
   const [sheet, setSheet] = useState(0);

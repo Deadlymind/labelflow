@@ -8,6 +8,9 @@ const zero = () => 0;
 /** Changes when a typeface or a picture has arrived and labels have to be drawn again. */
 export const useFonts = () => useSyncExternalStore(watchFonts, fontsVersion, zero);
 export const usePictures = () => useSyncExternalStore(watchPictures, picturesVersion, zero);
+const never = () => () => undefined;
+/** False on the server and for the first moment in the browser, so that both begin with the same page. */
+export const useAwake = () => useSyncExternalStore(never, () => true, () => false);
 const useDrawing = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const most = 4096;
@@ -46,7 +49,7 @@ export const LabelCanvas = memo(function LabelCanvas({ ready, cells, number, sca
     if (context) drawLabel(canvasPen(context), ready, { cells, number }, ruler, leftwards);
   }, [ready, cells, number, scale, leftwards, w, h, fonts, pictures]);
   // The words on it are in the table, the inspector or next to it, so it needs no text of its own.
-  return <canvas ref={canvas} className={className} style={{ width: "100%", aspectRatio: `${w} / ${h}` }} role="presentation" />;
+  return <canvas ref={canvas} className={className} style={{ width: "100%", aspectRatio: `${w} / ${h}` }} />;
 });
 
 export type { Values };

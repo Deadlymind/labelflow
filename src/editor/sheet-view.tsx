@@ -111,7 +111,7 @@ export function SheetView({ ready, stock, jobs, free, used, numbering, cutLines,
               );
             })}
           </div>
-          <canvas ref={canvas} role="presentation" style={{ width: "100%", height: "100%" }} />
+          <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />
         </div>
       </div>
     </div>

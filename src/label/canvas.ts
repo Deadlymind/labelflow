@@ -64,6 +64,8 @@ export const ruler: Ruler = (font, weight) => {
   return (text) => {
     const width = seen.get(text);
     if (width !== undefined) return width;
+    // While the page is built there is no canvas, and half a square for each letter is close enough.
+    if (typeof document === "undefined") return text.length / 2;
     measuring ??= document.createElement("canvas").getContext("2d");
     if (!measuring) return text.length / 2;
     want(font, weight, text);
