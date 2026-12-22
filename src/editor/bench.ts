@@ -3,6 +3,7 @@
 import { createContext, use, useEffect, useRef, useState } from "react";
 import type { Design } from "@/label/design";
 import type { Ready, Values } from "@/label/draw";
+import type { Finding } from "@/label/inspect";
 import type { Picture } from "@/label/pictures";
 import type { Stock } from "@/label/stock";
 import type { Plan, Project } from "./project";
@@ -12,7 +13,7 @@ import type { Checks } from "./use-checks";
 import type { Actions } from "./use-project";
 
 /** Windows that open over the editor. */
-export type Popup = { kind: "paste" } | { kind: "rename"; column: number } | { kind: "sheet" } | { kind: "printer" } | { kind: "design" } | { kind: "broken"; sheet?: number };
+export type Popup = { kind: "paste" } | { kind: "rename"; column: number } | { kind: "sheet" } | { kind: "printer" } | { kind: "design" } | { kind: "broken"; labels: readonly number[]; sheet?: number };
 export type Tab = "label" | "table" | "sheet";
 
 export type Bench = {
@@ -28,6 +29,8 @@ export type Bench = {
   /** What the label in front is filled with. */
   values: Values;
   checks: Checks;
+  /** What is wrong with the label in front. */
+  flaws: readonly Finding[];
   designs: readonly SavedDesign[];
   keepDesigns: (list: SavedDesign[]) => Promise<boolean>;
   stocks: readonly Stock[];

@@ -16,6 +16,8 @@ type Props = {
 export function Dialog({ title, onClose, children, foot, className = "" }: Props) {
   const id = useId();
   const window = useRef<HTMLDialogElement>(null);
+  /** The pointer went down outside the paper. Text that is selected beyond its edge does not close the window. */
+  const outside = useRef(false);
   useEffect(() => {
     const dialog = window.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -27,8 +29,11 @@ export function Dialog({ title, onClose, children, foot, className = "" }: Props
       className={`dialog ${className}`}
       aria-labelledby={id}
       onClose={onClose}
+      onPointerDown={(event) => {
+        outside.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
+        if (outside.current && event.target === event.currentTarget) event.currentTarget.close();
       }}
     >
       <div className="dialog-paper">

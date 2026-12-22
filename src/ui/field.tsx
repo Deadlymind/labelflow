@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import { locale, t } from "@/i18n";
 import { readLength, readNumber } from "./read";
 import { figure } from "./words";
@@ -78,7 +78,7 @@ export function SliderField({ label, value, onChange, min, max, step = 1 }: { la
   return (
     <div className="slider">
       <NumberField label={label} value={value} onChange={onChange} min={min} max={max} step={step} digits={0} />
-      <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={value} style={{ "--part": (value - min) / (max - min) } as CSSProperties} onChange={(event) => onChange(Number(event.target.value))} />
     </div>
   );
 }

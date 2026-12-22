@@ -6,7 +6,7 @@ import type { Numbering } from "@/label/fields";
 import { freePlaces, type Job, jobsFor, sheetsFor } from "@/label/place";
 import { sampleTable } from "@/label/sample";
 import { placesOn, problemsOf, type Stock, stockOf } from "@/label/stock";
-import { arrange, most, type Order, type Row, type Table } from "@/label/table";
+import { arrange, most, type Order, type Row, type Table, uniqueNames } from "@/label/table";
 import { isTemplate, stockFor, template, templateFor, type TemplateId, titleFrom } from "@/label/templates";
 
 export type Project = {
@@ -68,6 +68,8 @@ export type Plan = {
   /** Rows as listed: filtered and sorted, including those that are switched off. */
   shown: readonly Row[];
   jobs: readonly Job[];
+  /** Labels beyond what one file can take. */
+  left: number;
   free: readonly number[];
   sheets: number;
   title: string;
@@ -96,13 +98,13 @@ export function startWith(project: Project, id: TemplateId): Project {
 /** Another sheet under the same design. */
 export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), cutLines: stock.plain ? placesOn(stock) > 1 : false });
 
-type Listing = Pick<Plan, "order" | "shown" | "jobs">;
+type Listing = Pick<Plan, "order" | "shown" | "jobs" | "left">;
 /** Which rows are printed, how often and in which order. */
 export function listingOf(project: Pick<Project, "query" | "sort" | "reverse" | "unique" | "copies" | "copiesFrom">, table: Table, language: string): Listing {
   const order = orderOf(project, table.columns);
   const shown = arrange(table.rows, order, language);
   const from = project.copiesFrom === null ? -1 : table.columns.indexOf(project.copiesFrom);
-  return { order, shown, jobs: jobsFor(shown, project.copies, from < 0 ? null : from) };
+  return { order, shown, ...jobsFor(shown, project.copies, from < 0 ? null : from) };
 }
 
 export function planOf(project: Project, table: Table, design: Design, listing: Listing): Plan {
@@ -140,13 +142,15 @@ export function readStock(data: unknown): Stock | undefined {
 
 function readTable(data: unknown): Table | null {
   if (!record(data) || !Array.isArray(data.columns) || !Array.isArray(data.rows)) return null;
-  const columns = data.columns.slice(0, most.columns).map((name) => text(name, 80));
+  const columns = uniqueNames(data.columns.slice(0, most.columns).map((name) => text(name, 80)), (number) => `Column ${number}`);
   if (!columns.length) return null;
   const rows = data.rows.slice(0, most.rows).flatMap((row: unknown, index): Row[] => {
     if (!record(row) || !Array.isArray(row.cells)) return [];
     const cells = row.cells;
     return [{ id: whole(row.id, 1, 1e9, index + 1), cells: columns.map((_, column) => text(cells[column], most.letters)), ...(row.off === true ? { off: true } : {}) }];
   });
+  // Two rows with one number would change together.
+  if (new Set(rows.map((row) => row.id)).size < rows.length) return { name: text(data.name), columns, rows: rows.map((row, index) => ({ ...row, id: index + 1 })) };
   return { name: text(data.name), columns, rows };
 }
 

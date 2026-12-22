@@ -1,4 +1,5 @@
 // The table behind the labels: one row, one label.
+import { numberField } from "./fields";
 import { LabelError } from "./problem";
 
 export type Row = {
@@ -17,9 +18,9 @@ export const most = { rows: 5000, columns: 80, letters: 4000 };
 
 const tidy = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\u0000/g, "");
 
-/** Column names without doubles: a second "Name" becomes "Name 2". */
+/** Column names without doubles: a second "Name" becomes "Name 2". A column called "#" gives way to the running number. */
 export function uniqueNames(names: readonly string[], unnamed: (number: number) => string): string[] {
-  const used = new Set<string>();
+  const used = new Set([numberField]);
   return names.map((name, index) => {
     // Braces would end the column's place in a text too early.
     const wanted = name.replace(/[{}\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || unnamed(index + 1);
@@ -49,7 +50,7 @@ export function tableFrom(raw: readonly (readonly string[])[], { name, header = 
   return {
     name,
     columns,
-    rows: filled.slice(header ? 1 : 0).map((row, index) => ({ id: index + 1, cells: columns.map((_, column) => (row[column] ?? "").trim().slice(0, most.letters)) })),
+    rows: filled.slice(header ? 1 : 0).map((row, index) => ({ id: index + 1, cells: columns.map((_, column) => cut(row[column] ?? "")) })),
   };
 }
 
@@ -223,6 +224,7 @@ export function renameColumn(table: Table, column: number, name: string): Table 
   return { ...table, columns: table.columns.with(column, free) };
 }
 
+const cut = (cell: string) => cell.trim().slice(0, most.letters);
 /** Writes a block of cells copied from a spreadsheet, starting at one cell. Grows the table downwards and to the right. */
 export function pasteCells(table: Table, id: number, column: number, block: readonly (readonly string[])[], shown: readonly Row[], unnamed: (number: number) => string): Table {
   const width = Math.min(most.columns, Math.max(table.columns.length, column + Math.max(...block.map((row) => row.length))));
@@ -237,7 +239,7 @@ export function pasteCells(table: Table, id: number, column: number, block: read
     const target = targets[index];
     if (target !== undefined) changes.set(target, cells);
     else if (fresh.length < spare) {
-      fresh.push({ id: next, cells: columns.map((_, at) => (cells[at - column] ?? "").trim()) });
+      fresh.push({ id: next, cells: columns.map((_, at) => cut(cells[at - column] ?? "")) });
       next += 1;
     }
   });
@@ -248,7 +250,7 @@ export function pasteCells(table: Table, id: number, column: number, block: read
       ...table.rows.map((row) => {
         const cells = changes.get(row.id);
         if (!cells && columns === table.columns) return row;
-        return { ...row, cells: columns.map((_, at) => (cells && at >= column && at - column < cells.length ? cells[at - column].trim() : (row.cells[at] ?? ""))) };
+        return { ...row, cells: columns.map((_, at) => (cells && at >= column && at - column < cells.length ? cut(cells[at - column]) : (row.cells[at] ?? ""))) };
       }),
       ...fresh,
     ],
@@ -262,7 +264,8 @@ export function hasHeader(raw: readonly (readonly string[])[]): boolean {
   const [first, ...rest] = raw.filter((row) => row.some((cell) => cell.trim()));
   if (!first || !rest.length) return false;
   const names = first.map((cell) => cell.trim()).filter(Boolean);
-  const figures = names.filter((name) => !/\p{L}/u.test(name));
+  // "#" and "€" name a column, "12" and "€ 3.50" are data.
+  const figures = names.filter((name) => /\p{N}/u.test(name) && !/\p{L}/u.test(name));
   // A row of years is a row of names: "Name, 2025, 2026".
   const years = figures.length > 0 && figures.every((name) => /^(19|20)\d\d$/.test(name)) && new Set(figures).size === figures.length;
   return !names.some(isAddress) && (years ? figures.length < names.length : figures.length * 2 < names.length);

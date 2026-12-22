@@ -116,7 +116,7 @@ type ExportProps = {
   progress: Progress | null;
   waiting: boolean;
   /** Why there is nothing to download, if so. */
-  nothing: boolean;
+  nothing: string | undefined;
   sheets: number;
   onDownload: () => void;
   onSheet: () => void;
@@ -142,14 +142,14 @@ export function Export({ title, progress, waiting, nothing, sheets, onDownload, 
   }
   return (
     <div className="press-group">
-      <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" disabled={nothing} />
+      <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" disabled={nothing !== undefined} />
       <div className="press-button">
-        <button type="button" className="press-main" disabled={nothing} title={nothing ? t("There is no label to print. Switch on at least one row.") : undefined} onClick={onDownload}>
+        <button type="button" className="press-main" disabled={nothing !== undefined} title={nothing} onClick={onDownload}>
           <Download size={20} strokeWidth={2.25} aria-hidden="true" />
           <span>Download PDF</span>
         </button>
         {sheets > 1 && (
-          <Menu className="press-more" side="end" name={t("Other downloads")} disabled={nothing} button={<ChevronDown size={20} strokeWidth={2.5} aria-hidden="true" />}>
+          <Menu className="press-more" side="end" name={t("Other downloads")} disabled={nothing !== undefined} button={<ChevronDown size={20} strokeWidth={2.5} aria-hidden="true" />}>
             <MenuItem icon={<Download size={18} />} onClick={onSheet}>
               Download this sheet
             </MenuItem>

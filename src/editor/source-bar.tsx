@@ -9,6 +9,8 @@ import type { Source } from "./use-source";
 type Props = {
   table: Table;
   shown: number;
+  /** Rows that end up on a label. */
+  printed: number;
   order: Order;
   source: Source | null;
   /** The file that is being read right now. */
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** The black edge of the table: where it comes from, and which rows are printed. */
-export function SourceBar({ table, shown, order, source, reading, sample, onQuery, onOrder, onOpen, onPaste, onSource, onAddRow, onAddColumn, onAll, onCsv, onSample }: Props) {
+export function SourceBar({ table, shown, printed, order, source, reading, sample, onQuery, onOrder, onOpen, onPaste, onSource, onAddRow, onAddColumn, onAll, onCsv, onSample }: Props) {
   // The field keeps what is typed. The table follows as fast as it can.
   const [typed, setTyped] = useState(order.query);
   const late = useDeferredValue(typed);
@@ -45,7 +47,7 @@ export function SourceBar({ table, shown, order, source, reading, sample, onQuer
     onQuery(late);
   }, [late]);
   const count = table.rows.length;
-  const off = table.rows.filter((row) => row.off).length;
+  const off = table.rows.some((row) => row.off);
   const narrowed = shown < count;
   return (
     <div className="source-bar">
@@ -56,10 +58,8 @@ export function SourceBar({ table, shown, order, source, reading, sample, onQuer
             <>
               <Loader className="turns" size={16} aria-hidden="true" /> {t("Reading {name}…", { name: reading })}
             </>
-          ) : narrowed ? (
-            t("{shown} of {count} rows are printed", { shown: shown - off, count })
-          ) : off ? (
-            t("{shown} of {count} rows are printed", { shown: count - off, count })
+          ) : printed < count ? (
+            t("{shown} of {count} rows are printed", { shown: printed, count })
           ) : (
             plural(count, "{count} row", "{count} rows")
           )}
@@ -112,7 +112,7 @@ export function SourceBar({ table, shown, order, source, reading, sample, onQuer
             The first row holds the column names
           </MenuItem>
         )}
-        {off > 0 && (
+        {off && (
           <MenuItem icon={<Rows3 size={17} />} onClick={onAll}>
             Print every row again
           </MenuItem>

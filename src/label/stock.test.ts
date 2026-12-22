@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copiesIn, freePlaces, jobsFor, onSheet, sheetsFor, spotOf } from "./place";
+import { copiesIn, freePlaces, jobsFor, mostLabels, onSheet, sheetsFor, spotOf } from "./place";
 import { cornerOf, divided, papers, placesOn, problemsOf, stockOf, stocks } from "./stock";
 
 describe("label sheets", () => {
@@ -49,8 +49,10 @@ describe("placing labels", () => {
   ];
 
   it("repeats rows by a fixed number or by a column", () => {
-    expect(jobsFor(rows, 2, null).map((job) => job.row.id)).toEqual([1, 1, 3, 3, 4, 4]);
-    expect(jobsFor(rows, 2, 1).map((job) => job.row.id)).toEqual([1, 1, 4]);
+    expect(jobsFor(rows, 2, null).jobs.map((job) => job.row.id)).toEqual([1, 1, 3, 3, 4, 4]);
+    expect(jobsFor(rows, 2, 1).jobs.map((job) => job.row.id)).toEqual([1, 1, 4]);
+    const many = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, cells: ["x"] }));
+    expect([jobsFor(many, 1000, null).jobs.length, jobsFor(many, 1000, null).left]).toEqual([mostLabels, 10_000]);
   });
 
   it("reads numbers of copies as people write them", () => {

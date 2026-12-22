@@ -93,12 +93,8 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.grid tbody th input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--ink);
+.grid tbody th {
+  --box: 18px;
 }
 .grid-more {
   position: absolute;
@@ -162,8 +158,10 @@
 .grid tbody tr[data-active] th {
   color: var(--panel);
 }
-.grid tbody tr[data-active] th input {
-  accent-color: var(--ground);
+.grid tbody tr[data-active] th {
+  --box-edge: var(--panel);
+  --box-ink: var(--panel);
+  --box-tick: var(--ink);
 }
 .grid tbody tr[data-off] td > :is(input, textarea) {
   color: var(--panel-quiet);

@@ -491,6 +491,17 @@
   display: none;
 }
 
+@media (max-width: 1340px) {
+  .zoom span {
+    display: none;
+  }
+  .leaf-end {
+    gap: 8px;
+  }
+  .verdict-bad {
+    padding-inline: 10px;
+  }
+}
 @media (max-width: 1240px) {
   .bench {
     grid-template-columns: 76px minmax(0, 1fr) 318px;
@@ -501,7 +512,6 @@
 }
 @media (max-width: 1080px) {
   .bar-kept,
-  .zoom span,
   .bar-paste {
     display: none;
   }
@@ -526,10 +536,12 @@
   }
   .bench {
     --bottom: calc(66px + env(safe-area-inset-bottom));
-    grid-template: "bar" 50px "stage" clamp(170px, 33dvh, 460px) "leaf" 54px "rail" auto "side" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);
+    /* As tall as this label needs it, and what is left goes to the fields below. */
+    --needed: calc((100vw - 52px) * var(--shape, 0.5) + 50px);
+    grid-template: "bar" 50px "stage" clamp(170px, var(--needed), min(33dvh, 460px)) "leaf" 54px "rail" auto "side" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);
   }
   .bench[data-tab="table"] {
-    grid-template: "bar" 50px "stage" clamp(150px, 27dvh, 400px) "leaf" 54px "source" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);
+    grid-template: "bar" 50px "stage" clamp(150px, var(--needed), min(27dvh, 400px)) "leaf" 54px "source" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);
   }
   .bench[data-tab="sheet"] {
     grid-template: "bar" 50px "stage" clamp(200px, 42dvh, 560px) "leaf" 54px "side" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);

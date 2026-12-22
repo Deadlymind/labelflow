@@ -181,7 +181,7 @@
   }
   /* Here the cord starts at a nail instead of running through the words above. */
   .badge-cord {
-    height: 30vw;
+    height: calc(0.153 * (100vw - 2 * var(--gutter)) + 8px);
   }
   .badge-cord::before {
     content: "";

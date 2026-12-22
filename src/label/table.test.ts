@@ -51,6 +51,11 @@ describe("shaping a table", () => {
     expect(uniqueNames(["a {b}", "a b"], unnamed)).toEqual(["a b", "a b 2"]);
   });
 
+  it("leaves the sign of the running number to the running number", () => {
+    expect(table([["#", "Name"], ["1", "Rae"]]).columns).toEqual(["# 2", "Name"]);
+    expect(renameColumn(people, 0, "#").columns).toEqual(["# 2", "City"]);
+  });
+
   it("takes the first row as a record when asked", () => {
     const raw = [["Rae", "Oslo"], ["Tom", "Zürich"]];
     expect(tableFrom(raw, { name: "", unnamed, header: false })).toMatchObject({ columns: ["Column 1", "Column 2"], rows: [{ cells: ["Rae", "Oslo"] }, { cells: ["Tom", "Zürich"] }] });
@@ -63,6 +68,8 @@ describe("shaping a table", () => {
     expect(hasHeader([["Rae", "4", "5"], ["Tom", "3", "1"]])).toBe(false);
     expect(hasHeader([["Name", "City", "2026"], ["Rae", "Oslo", "5"]])).toBe(true);
     expect(hasHeader([["Order 2024-17", "Total"], ["x", "5"]])).toBe(true);
+    expect(hasHeader([["#", "Name"], ["1", "Rae"]])).toBe(true);
+    expect(hasHeader([["1", "Rae"], ["2", "Tom"]])).toBe(false);
   });
 
   it("comes back from CSV as it was", () => {

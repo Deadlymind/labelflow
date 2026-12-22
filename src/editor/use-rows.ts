@@ -2,7 +2,7 @@
 // What the table can be asked to do. The functions stay the same ones, so that typing does not draw every row again.
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
-import { addColumn, addRow, parseText, pasteCells, removeRows, setCell, switchRows } from "@/label/table";
+import { addColumn, addRow, most, parseText, pasteCells, removeRows, setCell, switchRows } from "@/label/table";
 import { type Popup, useStable } from "./bench";
 import type { Load } from "./carry";
 import type { Focus, Typing } from "./grid";
@@ -16,6 +16,7 @@ type Wish = { plan: Plan; project: Project; act: Actions; undo: () => void; fron
 
 export function useRows({ plan: { table, shown }, project, act, undo, front, parts, pull, open }: Wish) {
   const back = { label: t("Undo"), onClick: undo };
+  const limit = () => t("Up to {count} rows at a time.", { count: most.rows });
   return useStable({
     onTyping: front.setTyping,
     onFocus: ({ row, column }: Focus) => front.go(row, column),
@@ -24,13 +25,20 @@ export function useRows({ plan: { table, shown }, project, act, undo, front, par
       if (old && (old.cells[column] ?? "") !== text) act.table((now) => setCell(now, row, column, text));
     },
     onPaste: ({ row, column }: Focus, text: string) => {
-      const block = parseText(text);
+      // Spreadsheets put tabs between cells. A comma belongs to the text: "Chen, Rae".
+      const block = parseText(text, "\t");
+      const room = shown.length - shown.findIndex((one) => one.id === row) + Math.max(0, most.rows - table.rows.length);
+      const taken = Math.min(block.length, room);
       front.setTyping(null);
       act.table((now) => pasteCells(now, row, column, block, shown, unnamed));
-      toast.success(plural(block.length, "Pasted {count} row", "Pasted {count} rows"), { id: "paste", action: back });
+      toast.success(plural(taken, "Pasted {count} row", "Pasted {count} rows"), { id: "paste", description: taken < block.length ? limit() : undefined, action: back });
     },
     onSwitch: (row: number, off: boolean) => act.table((now) => switchRows(now, new Set([row]), off)),
     onAddRow: (after?: number) => {
+      if (table.rows.length >= most.rows) {
+        toast.info(limit(), { id: "row" });
+        return;
+      }
       const added = addRow(table, after);
       act.table(() => added.table);
       front.go(added.id, 0);
@@ -46,6 +54,10 @@ export function useRows({ plan: { table, shown }, project, act, undo, front, par
       toast.info(t("Deleted a row."), { id: "row", action: back });
     },
     onAddColumn: () => {
+      if (table.columns.length >= most.columns) {
+        toast.info(t("This table has {count} columns. LabelFlow takes up to {most}.", { count: table.columns.length, most: most.columns }), { id: "row" });
+        return;
+      }
       act.table((now) => addColumn(now, unnamed(now.columns.length + 1)));
       open({ kind: "rename", column: table.columns.length });
     },

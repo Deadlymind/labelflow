@@ -56,7 +56,17 @@ test.describe("the machine on the home page", () => {
   });
 });
 
-test("holds at every width in between", async ({ page }) => {
+test("holds at every width in between, in long words and from right to left", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const [lang, width, height] of [["ar", 1440, 900], ["ar", 390, 844], ["de", 1440, 900], ["de", 390, 844], ["ja", 1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page, 1500);
+    expect(await overflow(page), `${lang} at ${width}`).toEqual([]);
+    await shoot(page, `app-home-${lang}-${width}`, width === 390);
+  }
+  await page.goto("/?lang=en");
   for (const [width, height] of [[1024, 768], [768, 1024], [360, 740]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/");

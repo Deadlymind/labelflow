@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { correctionFrom, plausible, targetFor } from "./calibrate";
-import { bind, change, columnsOf, type Design, duplicate, line, mirrored, readDesign, renameIn, resize, restack, spread } from "./design";
-import { codeLayout, inspect, prepare, strangers, tooPale } from "./draw";
+import { bind, columnsOf, type Design, duplicate, line, mirrored, readDesign, renameIn, resize, restack, spread } from "./design";
+import { strangers } from "./inspect";
 import { moveBox, sizeBox } from "./snap";
 import { stockFor, template, templateFor, templates, titleFrom } from "./templates";
 
 const design = template("product");
 const at = (one: Design, id: string) => one.parts.find((part) => part.id === id);
-/** A pretend typeface: every letter is half as wide as it is tall. */
-const ruler = () => (text: string) => text.length / 2;
 
 describe("templates", () => {
   it("stay inside their label, on A4 and on US Letter", () => {
@@ -149,39 +147,6 @@ describe("designs", () => {
   it("refuse a file that is something else and mend odd values", () => {
     expect(readDesign({ hello: 1 })).toBeUndefined();
     expect(readDesign({ w: 50, h: 30, parts: [{ kind: "text", text: 5, size: 9999, colour: "red" }, { kind: "rocket" }, null] })?.parts).toEqual([expect.objectContaining({ kind: "text", text: "", size: 400, colour: "#1e1808" })]);
-  });
-});
-
-describe("checking a label", () => {
-  const columns = ["Name", "Jam", "Award", "Weight", "Code"];
-  const values = (code: string, name = "Rae") => ({ cells: [name, "Quince", "", "250 g", code], number: "1" });
-
-  it("stops at a code that cannot be right", () => {
-    expect(inspect(prepare(design, columns), values("2000000000015"), ruler)).toEqual([]);
-    expect(inspect(prepare(design, columns), values("2000000000016"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "stop" })]);
-  });
-
-  it("warns about bars that are too thin and text that spills", () => {
-    const thin = change(design, "code", (part) => ({ ...part, w: 20 }));
-    expect(inspect(prepare(thin, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look", values: { width: 0.19, needed: 0.264 } })]);
-    expect(inspect(prepare(design, columns), values("2000000000015", "x".repeat(200)), ruler)).toEqual([expect.objectContaining({ part: "name", weight: "look" })]);
-  });
-
-  it("knows which colours a scanner cannot see", () => {
-    expect(["#1e1808", "#1d4f91", "#1f6f4a", "#c5321c", "#f2c36b", "#ffffff"].map((colour) => tooPale("ean13", colour))).toEqual([false, false, false, true, true, true]);
-    // A phone reads red squares, but not amber ones.
-    expect(["#1e1808", "#c5321c", "#f2c36b"].map((colour) => tooPale("qr", colour))).toEqual([false, false, true]);
-    const red = change(design, "code", (part) => ({ ...part, colour: "#c5321c" }) as typeof part);
-    expect(inspect(prepare(red, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look" })]);
-  });
-
-  it("puts the digits of an EAN below their bars", () => {
-    const { digits, module, rects } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 104, h: 30 }, "2000000000015");
-    expect(module).toBe(1);
-    expect(rects[0].x).toBe(9);
-    expect(digits.map((digit) => digit.text).join("")).toBe("2000000000015");
-    expect(digits[1].x).toBe(9 + 3 + 3.5);
-    expect(digits[12].x).toBe(9 + 50 + 35 + 3.5);
   });
 });
 

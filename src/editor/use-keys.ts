@@ -10,6 +10,8 @@ import type { Actions } from "./use-project";
 
 type Wish = {
   view: "label" | "sheet";
+  /** There is something to print. */
+  able: boolean;
   plan: Plan;
   act: Actions;
   doc: History<Project>;
@@ -32,14 +34,14 @@ const steps = [
   ["down", 0, 1],
 ] as const;
 
-export function useKeys({ view, plan, act, doc, parts, some, go, leaf, open, onOpen, onDownload, onSaveWork, onEarlier }: Wish): void {
+export function useKeys({ view, able, plan, act, doc, parts, some, go, leaf, open, onOpen, onDownload, onSaveWork, onEarlier }: Wish): void {
   const { selection } = parts;
   const sheet = view === "sheet";
   const filled = plan.design.parts.length > 0;
   const [on, back] = rtl() ? (["left", "right"] as const) : (["right", "left"] as const);
   useCommands([
-    { id: "export", title: "Download PDF", group: "File", keys: "mod+s", run: () => onDownload(), when: plan.jobs.length > 0, also: "print export" },
-    { id: "export-sheet", title: "Download this sheet", group: "File", run: () => onDownload(true), when: plan.sheets > 1 },
+    { id: "export", title: "Download PDF", group: "File", keys: "mod+s", run: () => onDownload(), when: able, also: "print export" },
+    { id: "export-sheet", title: "Download this sheet", group: "File", run: () => onDownload(true), when: able && plan.sheets > 1 },
     { id: "open", title: "Open data file", group: "File", keys: "mod+o", run: onOpen, also: "csv excel xlsx import table" },
     { id: "paste-table", title: "Paste a table", group: "File", run: () => open({ kind: "paste" }) },
     { id: "work-file", title: "Save the work as a file", group: "File", run: onSaveWork, also: "backup project" },

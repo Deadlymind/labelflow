@@ -4,10 +4,10 @@ import { rtl, t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
 import { ruler } from "@/label/canvas";
 import { change } from "@/label/design";
-import { inspect, strangers } from "@/label/draw";
 import { field } from "@/label/fields";
 import { partAt } from "@/label/hit";
-import { hasPicture } from "@/label/pictures";
+import { inspect, strangers } from "@/label/inspect";
+import { pictureOf } from "@/label/pictures";
 import { spotOf } from "@/label/place";
 import { switchRows, toCsv } from "@/label/table";
 import { useAwake, useFonts, usePictures } from "@/ui/label-canvas";
@@ -73,12 +73,20 @@ export function Editor() {
   const pictures = usePictures();
   const awake = useAwake();
   // biome-ignore lint/correctness/useExhaustiveDependencies: letters and pictures that arrive change what fits
-  const marked = useMemo(() => new Set(place.row && awake ? inspect(parts.ready, values, ruler, hasPicture).map((finding) => finding.part) : []), [parts.ready, values, place.row, awake, fonts, pictures]);
+  const flaws = useMemo(() => (place.row && awake ? inspect(parts.ready, values, ruler, pictureOf) : []), [parts.ready, values, place.row, awake, fonts, pictures]);
+  const marked = useMemo(() => new Set(flaws.map((finding) => finding.part)), [flaws]);
+
+  const printed = useMemo(() => jobs.reduce((sum, { copy }) => sum + (copy ? 0 : 1), 0), [jobs]);
+  const blank = !plan.design.parts.length;
+  // An empty sheet with its cut guides can still be of use.
+  const nothing = !jobs.length ? t("There is no label to print. Switch on at least one row.") : blank && !project.cutLines ? t("There is nothing on the label yet. Put a text, a code or a picture on it.") : undefined;
 
   const [sheet, setSheet] = useState(0);
   const sheetAt = Math.min(sheet, Math.max(0, sheets - 1));
+  /** The sheet in sight, or the one that holds the label in front. */
+  const sheetNow = view === "sheet" || place.index < 0 ? sheetAt : spotOf(place.index, stock, plan.free).sheet;
   const go = (next: Tab) => {
-    if (next === "sheet" && tab !== "sheet" && place.index >= 0) setSheet(spotOf(place.index, stock, plan.free).sheet);
+    if (next === "sheet" && tab !== "sheet") setSheet(sheetNow);
     setTab(next);
     parts.setLive(null);
   };
@@ -97,7 +105,7 @@ export function Editor() {
   const stocks = useStocks();
   const printers = usePrinters();
   const correction = useMemo(() => correctionOf(printers.list, stock), [printers.list, stock]);
-  const out = useExport({ ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() }, checks, (only) => open({ kind: "broken", sheet: only }));
+  const out = useExport({ ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() }, checks, (labels, only) => open({ kind: "broken", labels, sheet: only }));
 
   const source = useSource((next) => {
     act.open(next);
@@ -134,7 +142,7 @@ export function Editor() {
 
   const rows = useRows({ plan, project, act, undo: doc.undo, front, parts, pull: carry.start, open });
   useClipboard({ parts, act, some, onLabel: () => setTab("label"), onTable: source.paste });
-  useKeys({ view, plan, act, doc, parts, some, go, leaf, open, onOpen: intake.pick, onDownload: (thisSheet) => out.ask(thisSheet ? sheetAt : undefined), onSaveWork: () => void saveWork(), onEarlier: earlier ? () => void openEarlier() : undefined });
+  useKeys({ view, able: nothing === undefined, plan, act, doc, parts, some, go, leaf, open, onOpen: intake.pick, onDownload: (thisSheet) => out.ask(thisSheet ? sheetNow : undefined), onSaveWork: () => void saveWork(), onEarlier: earlier ? () => void openEarlier() : undefined });
 
   const bench: Bench = {
     project,
@@ -147,6 +155,7 @@ export function Editor() {
     select: parts.select,
     values,
     checks,
+    flaws,
     designs: designs.list,
     keepDesigns: designs.put,
     stocks: stocks.list,
@@ -167,14 +176,14 @@ export function Editor() {
       <div
         className="bench"
         data-tab={tab}
-        style={{ "--table": `${tall}px` } as React.CSSProperties}
+        style={{ "--table": `${tall}px`, "--shape": stock.h / stock.w } as React.CSSProperties}
         onKeyDown={(event) => {
           if (event.key.startsWith("Arrow") && event.target instanceof HTMLInputElement && /^(radio|range)$/.test(event.target.type)) event.stopPropagation();
         }}
       >
         <Toolbar title={plan.title} name={project.name} onName={(name) => act.settings({ name })} doc={doc} draft={draft} worth={doc.canUndo || draft.savedAt !== null} tab={tab} onTab={go}>
-          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier ? () => void openEarlier() : undefined} onNew={again} sheets={sheets} onSheet={() => out.ask(sheetAt)} busy={!!out.progress} />
-          <Export title={plan.title} progress={out.progress} waiting={out.waiting} nothing={!jobs.length} sheets={sheets} onDownload={() => out.ask()} onSheet={() => out.ask(sheetAt)} onCancel={out.cancel} make={out.file} />
+          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier ? () => void openEarlier() : undefined} onNew={again} sheets={sheets} onSheet={() => out.ask(sheetNow)} busy={!!out.progress || nothing !== undefined} />
+          <Export title={plan.title} progress={out.progress} waiting={out.waiting} nothing={nothing} sheets={sheets} onDownload={() => out.ask()} onSheet={() => out.ask(sheetNow)} onCancel={out.cancel} make={out.file} />
         </Toolbar>
 
         <Rail onAdd={(tool) => parts.use(tool)} carry={carry.start} />
@@ -241,7 +250,7 @@ export function Editor() {
                 rows={table.rows.length > 0}
                 listed={shown.length > 0}
                 off={place.index < 0}
-                blank={!plan.design.parts.length}
+                blank={blank}
                 onAddRow={() => rows.onAddRow()}
                 onClearFilters={() => act.settings({ query: "", unique: false })}
                 onSwitchOn={() => place.row && rows.onSwitch(place.row.id, false)}
@@ -256,7 +265,7 @@ export function Editor() {
           </button>
           {view === "sheet" ? <Leaf kind="sheet" at={sheets ? sheetAt : -1} count={sheets} onGo={setSheet} /> : <Leaf kind="label" at={place.index} count={jobs.length} onGo={front.show} />}
           <div className="leaf-end">
-            <Verdict checks={checks} missing={missing} count={jobs.length} onShow={({ index, finding }) => showPart(finding.part, index)} onPart={(part) => showPart(part)} />
+            <Verdict checks={checks} missing={missing} count={jobs.length} left={plan.left} blank={blank} onShow={({ index, finding }) => showPart(finding.part, index)} onPart={(part) => showPart(part)} onSheet={() => go("sheet")} />
             <Zoom scale={scale} zoom={zoom[view]} onZoom={(next) => setZoom((old) => ({ ...old, [view]: Math.min(8, Math.max(1, next)) }))} />
           </div>
         </div>
@@ -266,6 +275,7 @@ export function Editor() {
           <SourceBar
             table={table}
             shown={shown.length}
+            printed={printed}
             order={plan.order}
             source={source.source}
             reading={source.reading}
@@ -298,7 +308,7 @@ export function Editor() {
       {popup?.kind === "printer" && <PrinterWindow onClose={close} />}
       {popup?.kind === "broken" && (
         <BrokenWindow
-          count={checks.stops}
+          count={popup.labels.length}
           onClose={close}
           onAnyway={() => {
             close();
@@ -306,8 +316,11 @@ export function Editor() {
           }}
           onShow={() => {
             close();
-            const first = checks.list.find(({ finding }) => finding.weight === "stop");
-            if (first) showPart(first.finding.part, first.index);
+            const [first] = popup.labels;
+            const codes = plan.design.parts.filter((part) => part.kind === "code");
+            // With several codes on the label, the list knows which one it is.
+            const found = checks.list.find(({ row, every, finding }) => finding.weight === "stop" && (every || row === jobs[first]?.row.id));
+            showPart(found?.finding.part ?? codes[0]?.id ?? "", first);
           }}
         />
       )}

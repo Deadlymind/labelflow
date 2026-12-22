@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inspect } from "@/label/draw";
+import { inspect } from "@/label/inspect";
 import { guideLabels, slip } from "./guide-labels";
 import { split } from "./headline";
 import { answerOf, questions } from "./questions";

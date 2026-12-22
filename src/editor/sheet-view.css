@@ -17,6 +17,7 @@
 }
 .sheet-page {
   position: relative;
+  isolation: isolate;
   direction: ltr;
   background: #f7d696;
   box-shadow: 0 0 0 1px var(--cut);
@@ -52,14 +53,26 @@
 .place:disabled {
   cursor: default;
 }
-.place:is(:hover, :focus-visible):not(:disabled) {
-  z-index: 1;
-  outline: 3px solid #1e1808;
-  outline-offset: 0;
+/* The lines around a place lie above its neighbours, and the place itself below the print. */
+.place:focus-visible {
+  outline: none;
 }
-.place[data-current] {
+.place::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.place[data-current]::after {
   outline: 2px solid #c5321c;
   outline-offset: 1px;
+}
+.place:is(:hover, :focus-visible):not(:disabled)::after {
+  z-index: 2;
+  outline: 3px solid #1e1808;
+  outline-offset: 0;
 }
 .place[aria-pressed="true"] {
   background: repeating-linear-gradient(-45deg, #f2c36b 0 7px, #d9a544 7px 9px);

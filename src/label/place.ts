@@ -13,16 +13,19 @@ export function copiesIn(cell: string): number {
   return Number.isFinite(count) && count >= 0 ? Math.min(1000, Math.floor(count)) : 1;
 }
 
-const mostLabels = 20_000;
-/** Every label in the order it is printed. `column` holds the number of copies for each row, if there is one. */
-export function jobsFor(rows: readonly Row[], copies: number, column: number | null): Job[] {
+/** As many as a PDF made in a browser can hold without trouble. */
+export const mostLabels = 20_000;
+/** Every label in the order it is printed, and how many are left out beyond the limit. `column` holds the number of copies for each row, if there is one. */
+export function jobsFor(rows: readonly Row[], copies: number, column: number | null): { jobs: Job[]; left: number } {
   const jobs: Job[] = [];
+  let wanted = 0;
   for (const row of rows) {
     if (row.off) continue;
     const count = column === null ? copies : copiesIn(row.cells[column] ?? "");
+    wanted += count;
     for (let copy = 0; copy < count && jobs.length < mostLabels; copy += 1) jobs.push({ row, copy });
   }
-  return jobs;
+  return { jobs, left: wanted - jobs.length };
 }
 
 /** The places still free on the first sheet. A sheet without any free place is simply not used. */

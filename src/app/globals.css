@@ -77,7 +77,7 @@
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(body, p, button, nav a, summary, select, input, textarea, label, a.btn, dt, dd, th, td) {
   font-family: var(--plain) !important;
 }
-html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(h1, h2, h3) {
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(h1, h2, h3, .pdf-name input, .leaf input, .views button) {
   font-family: var(--narrow) !important;
 }
 

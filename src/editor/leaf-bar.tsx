@@ -1,9 +1,9 @@
 "use client";
-import { ChevronLeft, ChevronRight, CircleCheck, Loader, Maximize, Minus, Plus, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Loader, Maximize, Minus, Plus, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
 import { Menu } from "@/ui/menu";
-import { explain } from "@/ui/words";
+import { explain, figure } from "@/ui/words";
 import type { Checks, Found } from "./use-checks";
 
 /** Millimetres to pixels at the size paper has in the hand, by the rule of the web. */
@@ -69,19 +69,40 @@ function useLate(on: boolean): boolean {
   return on && late;
 }
 
+type VerdictProps = {
+  checks: Checks;
+  /** Columns the design asks for in vain. */
+  missing: readonly { part: string; name: string }[];
+  /** How many labels there are now, and how many more did not fit into one file. */
+  count: number;
+  left: number;
+  /** There is nothing on the label. */
+  blank: boolean;
+  onShow: (found: Found) => void;
+  onPart: (part: string) => void;
+  onSheet: () => void;
+};
 /** Whether everything can be printed, and what to look at if not. */
-export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Checks; /** Columns the design asks for in vain. */ missing: readonly { part: string; name: string }[]; count: number; onShow: (found: Found) => void; onPart: (part: string) => void }) {
+export function Verdict({ checks, missing, count, left, blank, onShow, onPart, onSheet }: VerdictProps) {
   const late = useLate(checks.busy);
   if (!count) return null;
-  // A short check changes nothing on screen until its result is there.
-  if ((late || !checks.count) && !missing.length)
+  if (blank)
+    return (
+      <p className="verdict" role="status" title={t("Nothing on the label yet")}>
+        <CircleDashed size={20} aria-hidden="true" />
+        <span>Nothing on the label yet</span>
+      </p>
+    );
+  // A short check changes nothing on screen until its result is there, unless there are more labels now or fewer.
+  const fine = !missing.length && !left;
+  if ((late || checks.count !== count) && fine)
     return (
       <p className="verdict" role="status">
         <Loader className="turns" size={19} aria-hidden="true" />
         <span>Checking the labels…</span>
       </p>
     );
-  if (!checks.labels && !missing.length) {
+  if (!checks.labels && fine) {
     const good = plural(checks.count, "{count} label is ready", "All {count} labels are ready");
     return (
       <p className="verdict" role="status" title={good}>
@@ -90,7 +111,6 @@ export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Ch
       </p>
     );
   }
-  const rest = checks.labels - new Set(checks.list.map((found) => found.row)).size;
   return (
     <Menu
       className="verdict verdict-bad"
@@ -98,11 +118,19 @@ export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Ch
       button={
         <>
           <TriangleAlert size={19} aria-hidden="true" />
-          <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : t("A column is missing")}</span>
+          <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : missing.length ? t("A column is missing") : t("Too many labels")}</span>
         </>
       }
     >
       <div className="findings">
+        {left > 0 && (
+          <button type="button" className="menu-item" data-close="" onClick={onSheet}>
+            <span>
+              <strong>{t("Only the first {count} labels are printed.", { count: figure(count) })}</strong>
+              <small>{t("The other {count} do not fit into one file. Ask for fewer copies, or print them with a second file.", { count: figure(left) })}</small>
+            </span>
+          </button>
+        )}
         {missing.map(({ part, name }) => (
           <button key={part + name} type="button" className="menu-item" data-close="" onClick={() => onPart(part)}>
             <span>
@@ -113,14 +141,14 @@ export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Ch
         ))}
         {checks.list.map((found) => (
           <button key={`${found.index} ${found.finding.part} ${found.finding.text}`} type="button" className="menu-item" data-close="" onClick={() => onShow(found)}>
-            <b translate="no">{found.index + 1}</b>
+            {!found.every && <b translate="no">{found.index + 1}</b>}
             <span>
-              <strong data-user-content="">{found.name || t("Empty row")}</strong>
+              {found.every ? <strong>Every label</strong> : <strong data-user-content="">{found.name || t("Empty row")}</strong>}
               <small>{explain(found.finding)}</small>
             </span>
           </button>
         ))}
-        {rest > 0 && <p>{plural(rest, "And {count} more label.", "And {count} more labels.")}</p>}
+        {checks.more > 0 && <p>{plural(checks.more, "And {count} more label.", "And {count} more labels.")}</p>}
       </div>
     </Menu>
   );

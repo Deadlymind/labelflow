@@ -67,6 +67,8 @@ describe("a project", () => {
     expect(readProject({ ...newProject(), copies: -4, used: [0, "x", 99], numbering: { start: "a" } })).toMatchObject({ copies: 1, used: [0], numbering: { start: 1, step: 1, digits: 1 } });
     const table = { name: "Odd", columns: ["A", "B"], rows: [{ id: 1, cells: ["x"] }, "nonsense", { cells: ["y", 5, "z"] }] };
     expect(readProject({ ...newProject(), table })?.table?.rows).toEqual([{ id: 1, cells: ["x", ""] }, { id: 3, cells: ["y", ""] }]);
+    const twice = { name: "", columns: ["A", "A"], rows: [{ id: 4, cells: ["x"] }, { id: 4, cells: ["y"] }] };
+    expect(readProject({ ...newProject(), table: twice })?.table).toEqual({ name: "", columns: ["A", "A 2"], rows: [{ id: 1, cells: ["x", ""] }, { id: 2, cells: ["y", ""] }] });
   });
 
   it("keeps own sheets only when they add up", () => {

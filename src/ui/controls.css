@@ -110,10 +110,49 @@
   gap: 12px;
 }
 .slider input[type="range"] {
+  /* The knob is 16 px wide, so its middle never reaches the ends. */
+  --at: calc(8px + (100% - 16px) * var(--part, 0));
+  --done: linear-gradient(var(--ink), var(--ink)) left / var(--at) 6px no-repeat;
+  --track: var(--done), linear-gradient(var(--edge), var(--edge)) center / 100% 2px no-repeat;
+  appearance: none;
   width: 100%;
   height: 40px;
   margin: 0;
-  accent-color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+[dir="rtl"] .slider input[type="range"] {
+  --done: linear-gradient(var(--ink), var(--ink)) right / var(--at) 6px no-repeat;
+}
+.slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 28px;
+  background: var(--track);
+}
+.slider input[type="range"]::-moz-range-track {
+  height: 28px;
+  background: var(--track);
+}
+.slider input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.slider input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.slider input[type="range"]:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 0;
+  border-radius: 4px;
 }
 
 .choice {
@@ -182,11 +221,34 @@
   cursor: pointer;
 }
 .check input {
-  flex: none;
-  width: 20px;
-  height: 20px;
   margin: 1px 0 0;
-  accent-color: var(--ink);
+}
+input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--box, 20px);
+  height: var(--box, 20px);
+  margin: 0;
+  border: 1.5px solid var(--box-edge, var(--edge));
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--box-ink, var(--ink));
+  background: var(--box-ink, var(--ink));
+}
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 66%;
+  height: 66%;
+  background: var(--box-tick, var(--panel));
+  clip-path: polygon(12% 48%, 0 61%, 38% 98%, 100% 22%, 87% 10%, 37% 71%);
+}
+label:hover > input[type="checkbox"]:not(:checked) {
+  border-color: var(--box-ink, var(--ink));
 }
 .check small {
   display: block;
@@ -375,6 +437,15 @@
   }
   .dialog footer .btn {
     flex: 1 1 auto;
+  }
+}
+@media (forced-colors: active) {
+  input[type="checkbox"],
+  .slider input[type="range"] {
+    appearance: auto;
+  }
+  input[type="checkbox"]::before {
+    content: none !important;
   }
 }
 @media (pointer: coarse) {

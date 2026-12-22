@@ -23,6 +23,9 @@ test.describe("the designer", () => {
     await openEditor(page);
     await side(page).getByRole("button", { name: "Empty label" }).click();
     await expect(page.getByText("This label is still empty.")).toBeVisible();
+    // Nothing to print yet, and the red button says why.
+    await expect(page.getByText("Nothing on the label yet")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download PDF" })).toBeDisabled();
     await shoot(page, "app-editor-empty-label");
     // Pulled from the case onto the label.
     const from = await tool(page, "Text").boundingBox();
@@ -171,6 +174,76 @@ test.describe("codes", () => {
     expect(await position(page, "Width")).toBe(await position(page, "Height"));
     await shoot(page, "app-editor-qr");
   });
+
+  test("notices what gets in the way of a scanner", async ({ page }) => {
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "{Weight}" }).click();
+    await side(page).getByRole("textbox", { name: "From the left" }).fill("12");
+    // The same on all of them is one thing to look at, not twelve.
+    await page.getByRole("button", { name: "12 labels need a look" }).click();
+    const finding = page.locator(".findings button").filter({ hasText: "Something else lies on this code." });
+    await expect(finding).toHaveCount(1);
+    await expect(finding).toContainText("Every label");
+    await shoot(page, "app-editor-covered");
+    await finding.click();
+    await expect(side(page).getByText("Something else lies on this code.")).toBeVisible();
+    await bar(page, "Undo").click();
+    await expect(side(page).getByText("Scans as 2000000000015")).toBeVisible();
+    await expect(page.getByText("All 12 labels are ready")).toBeVisible();
+  });
+
+  test("asks about a wrong code only where it is printed", async ({ page }) => {
+    await openEditor(page);
+    await page.locator(".grid").evaluate((grid) => grid.scrollTo(0, grid.scrollHeight));
+    await cell(page, "Code", 12).fill("123");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "1 label needs a look" })).toBeVisible();
+    // Row 12 lies on the second sheet, so the first one has nothing to ask about.
+    await view(page, "Sheet").click();
+    await page.getByRole("button", { name: "Previous sheet" }).click();
+    await page.getByRole("button", { name: "Other downloads" }).click();
+    const first = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
+    expect(first.name).toBe("The little jam fair Sheet 1.pdf");
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.getByRole("dialog")).toContainText("1 label would come out with a crossed-out box instead of its code.");
+    const whole = await downloaded(page, () => page.getByRole("button", { name: "Download anyway" }).click());
+    expect(readPdf(whole.bytes).pages).toBe(2);
+  });
+});
+
+test.describe("many labels", () => {
+  test("can be stopped halfway, and nothing is saved", async ({ page }) => {
+    await openEditor(page);
+    const rows = Array.from({ length: 5000 }, (_, index) => `Guest ${index + 1},Seat ${index + 1},G-${index + 1}`);
+    await files(page).setInputFiles(csv("Stadium.csv", `Guest,Seat,Ticket\n${rows.join("\n")}\n`));
+    await expect(page.getByText("All 5000 labels are ready")).toBeVisible({ timeout: 20_000 });
+    let saved = 0;
+    page.on("download", () => {
+      saved += 1;
+    });
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.locator(".press-busy")).toContainText(/\d+ of 5000 labels/);
+    // The page still answers while it works.
+    await cell(page, "Guest", 2).fill("Still awake");
+    await expect(cell(page, "Guest", 2)).toHaveValue("Still awake");
+    await shoot(page, "app-export-running");
+    await page.getByRole("button", { name: "Cancel export" }).click();
+    await expect(page.getByText("Export cancelled.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled();
+    await page.waitForTimeout(500);
+    expect(saved).toBe(0);
+  });
+
+  test("beyond the limit are not left out in silence", async ({ page }) => {
+    await openEditor(page);
+    const rows = Array.from({ length: 25 }, (_, index) => `Shelf ${index + 1},A-${index + 1}`);
+    await files(page).setInputFiles(csv("Cellar.csv", `Shelf,Code\n${rows.join("\n")}\n`));
+    await view(page, "Sheet").click();
+    await side(page).getByRole("textbox", { name: "Copies", exact: true }).fill("1000");
+    await page.getByRole("button", { name: "Too many labels" }).click();
+    await expect(page.locator(".findings")).toContainText("Only the first 20,000 labels are printed.");
+    await expect(page.locator(".findings")).toContainText("The other 5,000 do not fit into one file.");
+  });
 });
 
 test.describe("sheets", () => {
@@ -194,6 +267,7 @@ test.describe("sheets", () => {
     await expect(page.getByRole("textbox", { name: "Number of the sheet" })).toHaveValue("2");
     await expect(page.getByRole("button", { name: "Sheet 1", exact: true })).toBeVisible();
     await page.waitForTimeout(350);
+    await page.getByRole("button", { name: /^Place 5,/ }).hover();
     await shoot(page, "app-sheet-second");
     await page.getByRole("button", { name: "Other downloads" }).click();
     const single = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
@@ -283,6 +357,11 @@ test.describe("tables", () => {
     await expect(page.locator(".source-name")).toContainText("11 of 12 rows are printed");
     await page.waitForTimeout(350);
     await shoot(page, "app-table-off");
+    // A row that is switched off and filtered out counts once.
+    await page.getByRole("searchbox", { name: "Find records" }).fill("rae");
+    await expect(page.locator(".source-name")).toContainText("1 of 12 rows are printed");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await cell(page, "Name", 12).focus();
     await page.getByRole("button", { name: "Print it again" }).click();
     await expect(page.getByText("All 12 labels are ready")).toBeVisible();
   });
@@ -294,12 +373,17 @@ test.describe("tables", () => {
     await dialog.getByRole("textbox", { name: "Table data" }).fill("Plant\tBed\nLeek\t1\nChard\t2\nSorrel\t2");
     await expect(dialog.getByText("3 rows, 2 columns")).toBeVisible();
     await shoot(page, "app-paste");
+    // Names alone are no table yet.
+    await dialog.getByRole("textbox", { name: "Table data" }).fill("Plant\tBed");
+    await dialog.getByRole("checkbox", { name: "The first row holds the column names" }).check();
+    await expect(dialog.getByText("This table has column names but no rows yet.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Use pasted data" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Table data" }).fill("Plant\tBed\nLeek\t1\nChard\t2\nSorrel\t2");
     await dialog.getByRole("button", { name: "Use pasted data" }).click();
     await expect(cell(page, "Plant", 3)).toHaveValue("Sorrel");
     for (const [name, text, says] of [
       ["empty.csv", "", "empty.csv is empty."],
       ["blank.csv", "\n\n", "This table is empty."],
-      ["names-only.csv", "Name,City\n", "This table has column names but no rows yet."],
       ["broken.xlsx", "this is no workbook", "broken.xlsx"],
       ["odd.labelflow", "{}", "odd.labelflow is not a file from LabelFlow, or it is damaged."],
     ] as const) {
@@ -320,6 +404,13 @@ test.describe("tables", () => {
     await expect(cell(page, "Weight", 13)).toHaveValue("2 kg");
     await expect(cell(page, "Column 6", 13)).toHaveValue("more");
     await bar(page, "Undo").click();
+    await expect(cell(page, "Weight", 12)).toHaveValue("125 g");
+    // A list of names with commas is one column.
+    await cell(page, "Name", 11).focus();
+    await page.evaluate(() => navigator.clipboard.writeText("Chen, Rae\nLee, Tom"));
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(cell(page, "Name", 12)).toHaveValue("Lee, Tom");
+    await expect(cell(page, "Name", 11)).toHaveValue("Chen, Rae");
     await expect(cell(page, "Weight", 12)).toHaveValue("125 g");
   });
 

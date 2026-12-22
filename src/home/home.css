@@ -163,7 +163,9 @@
   .rows-list {
     max-height: 187px;
   }
+  /* The button before the words, so that it is on the first screen. */
   .hero-lead .btn {
+    order: -1;
     width: 100%;
   }
 }

@@ -6,7 +6,7 @@ import { ean13, readEan13 } from "./ean13";
 import { type Grid, type Level, problemOfQr, qr } from "./qr";
 
 export type { Bars } from "./bars";
-export { type Grid, type Level, levels, quietZone, runsOf, survives } from "./qr";
+export { type Grid, type Level, levels, runsOf, survives } from "./qr";
 export type CodeKind = "code128" | "ean13" | "qr";
 export const codeNames: Record<CodeKind, string> = { code128: "Code 128", ean13: "EAN-13", qr: "QR" };
 

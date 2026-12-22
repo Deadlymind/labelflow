@@ -20,10 +20,14 @@ export function Rows({ rows, active, onEdit }: Props) {
     const list = box.current;
     const row = list?.querySelector<HTMLElement>(`[data-row="${active}"]`);
     if (!list || !row) return;
-    const head = list.querySelector("thead")?.clientHeight ?? 0;
-    const [top, bottom] = [row.offsetTop - head, row.offsetTop + row.offsetHeight];
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    const head = list.querySelector("thead")?.offsetHeight ?? 0;
+    const lowest = row.offsetTop + row.offsetHeight - list.clientHeight;
+    if (row.offsetTop - head < list.scrollTop) list.scrollTop = row.offsetTop - head;
+    else if (lowest > list.scrollTop) {
+      // Whole rows only, so that none is cut by the names above.
+      const first = [...list.querySelectorAll<HTMLElement>("tbody tr")].find((one) => one.offsetTop - head >= lowest);
+      list.scrollTop = first ? first.offsetTop - head : lowest;
+    }
   }, [active]);
   return (
     <div className="rows">

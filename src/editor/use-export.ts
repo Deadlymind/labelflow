@@ -1,17 +1,20 @@
 "use client";
 // Makes the PDF, with a number to watch and a way to stop. Nothing is printed before every label has been looked at.
 import { useEffect, useRef, useState } from "react";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { fileName, isWriting, save, toast } from "@/kit";
 import { ruler } from "@/label/canvas";
+import { onSheet } from "@/label/place";
 import type { PrintJob } from "@/label/print";
 import { reasonOf } from "@/ui/words";
 import type { Checks } from "./use-checks";
 
 export type Progress = { done: number; all: number };
 
-/** `onBroken` is called instead of saving when some codes cannot be printed. */
-export function useExport(job: PrintJob, checks: Checks, onBroken: (sheet?: number) => void) {
+export const crossedOut = (count: number) => plural(count, "{count} label would come out with a crossed-out box instead of its code.", "{count} labels would come out with a crossed-out box instead of their code.");
+
+/** `onBroken` is called instead of saving when the codes of some labels cannot be printed. */
+export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: readonly number[], sheet?: number) => void) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const running = useRef<AbortController | null>(null);
   const latest = useRef(job);
@@ -56,12 +59,27 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (sheet?: numb
     }
   };
 
+  /** The labels on a sheet, or on all of them, whose codes cannot be printed. */
+  const brokenOn = (sheet?: number): readonly number[] => {
+    if (sheet === undefined || !checks.stops.length) return checks.stops;
+    const { jobs, stock, free } = job;
+    const rows = new Set(checks.stops.map((index) => jobs[index]?.row.id));
+    const seen = new Set<number>();
+    return onSheet(sheet, jobs.length, stock, free).flatMap(({ index }) => {
+      const { id } = jobs[index].row;
+      if (!rows.has(id) || seen.has(id)) return [];
+      seen.add(id);
+      return [index];
+    });
+  };
+
   // The red button waits for the checks.
   const [asked, setAsked] = useState<{ sheet?: number } | null>(null);
   useEffect(() => {
     if (!asked || checks.busy) return;
     setAsked(null);
-    if (checks.stops) onBroken(asked.sheet);
+    const broken = brokenOn(asked.sheet);
+    if (broken.length) onBroken(broken, asked.sheet);
     else void download(asked.sheet);
   });
 
@@ -77,6 +95,18 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (sheet?: numb
     download,
     cancel: () => (asked ? setAsked(null) : running.current?.abort()),
     /** The same file for another app. */
-    file: async (): Promise<File> => new File([await make().finally(() => setProgress(null))], fileName(latest.current.title, "pdf"), { type: "application/pdf" }),
+    file: async (): Promise<File> => {
+      const control = new AbortController();
+      running.current = control;
+      setProgress({ done: 0, all: 0 });
+      try {
+        const file = new File([await make(undefined, control.signal)], fileName(latest.current.title, "pdf"), { type: "application/pdf" });
+        if (checks.stops.length) toast.error(crossedOut(checks.stops.length), { id: "saved" });
+        return file;
+      } finally {
+        running.current = null;
+        setProgress(null);
+      }
+    },
   };
 }

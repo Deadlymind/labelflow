@@ -12,8 +12,6 @@ export type Grid = {
   /** One byte for each module, row by row: 1 is black. */
   cells: Uint8Array;
 };
-/** Empty modules needed around the code. */
-export const quietZone = 4;
 
 /** Correction bytes in each block, for models 1 to 40. */
 const correction: Record<Level, readonly number[]> = {

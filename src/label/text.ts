@@ -44,7 +44,8 @@ type Setting = {
   /** The size the text ended up with, in the unit of the box. */
   size: number;
   lines: string[];
-  /** Baseline of the first line, from the top of the box, and the distance to the next. */
+  /** The upper edge of the capitals, the baseline of the first line, both from the top of the box, and the distance to the next line. */
+  top: number;
   first: number;
   step: number;
   /** Set smaller than asked for. */
@@ -79,7 +80,7 @@ export function setText({ text, font, size, w, h, wrap, stand }: Wish, measure: 
   }
   const height = tallness(lines.length) * at;
   const top = stand === "top" ? 0 : stand === "middle" ? (h - height) / 2 : h - height - Math.min(drop * at, Math.max(0, h - height));
-  return { size: at, lines, first: top + cap * at, step: line * at, shrunk: at < size - 0.001, spills: !fits(lines, at) };
+  return { size: at, lines, top, first: top + cap * at, step: line * at, shrunk: at < size - 0.001, spills: !fits(lines, at) };
 }
 
 /** Whether a text reads from right to left, by its first letter. */

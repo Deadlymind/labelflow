@@ -2,27 +2,32 @@
 // Looks at every label before it is printed, a few at a time, so that typing stays smooth.
 import { useEffect, useState } from "react";
 import { ruler } from "@/label/canvas";
-import { type Finding, inspect, type Ready } from "@/label/draw";
+import type { Ready } from "@/label/draw";
 import { fieldsOf, type Numbering, numberAt } from "@/label/fields";
-import { hasPicture } from "@/label/pictures";
+import { type Finding, inspect } from "@/label/inspect";
+import { pictureOf } from "@/label/pictures";
 import type { Job } from "@/label/place";
 import { useFonts, usePictures } from "@/ui/label-canvas";
 
-export type Found = { index: number; row: number; name: string; finding: Finding };
+export type Found = { index: number; row: number; name: string; finding: Finding; /** It is the same on every label, so the design is to blame and not a row. */ every: boolean };
 export type Checks = {
   busy: boolean;
   /** How many labels there were when they were last looked through. */
   count: number;
-  /** How many need a look, and how many of them cannot be printed as they are. */
+  /** How many need a look. */
   labels: number;
-  stops: number;
-  /** The first few, to show. */
+  /** Those that cannot be printed as they are, by their place among all labels. */
+  stops: readonly number[];
+  /** The first few, to show, and how many labels there are beyond them. */
   list: readonly Found[];
+  more: number;
   /** The rows behind them, with the names of the columns that cause it. */
   rows: ReadonlyMap<number, { weight: Finding["weight"]; columns: ReadonlySet<string> }>;
 };
-const none: Checks = { busy: true, count: 0, labels: 0, stops: 0, list: [], rows: new Map() };
+const none: Checks = { busy: true, count: 0, labels: 0, stops: [], list: [], more: 0, rows: new Map() };
 const mostShown = 60;
+/** The same trouble with the same part. A wrong code is trouble of its own for each label. */
+const keyOf = ({ part, text, values, weight }: Finding) => `${part} ${text} ${weight === "stop" ? JSON.stringify(values) : ""}`;
 
 export function useChecks(ready: Ready, jobs: readonly Job[], numbering: Numbering): Checks {
   const [checks, setChecks] = useState(none);
@@ -32,29 +37,46 @@ export function useChecks(ready: Ready, jobs: readonly Job[], numbering: Numberi
   useEffect(() => {
     let timer = 0;
     let at = 0;
-    let [labels, stops] = [0, 0];
-    const list: Found[] = [];
-    const rows = new Map<number, { weight: Finding["weight"]; columns: ReadonlySet<string> }>();
-    const causes = new Map(ready.design.parts.map((part) => [part.id, part.kind === "text" || part.kind === "code" ? fieldsOf(part.text) : part.kind === "picture" && part.from ? [part.from] : []]));
+    let looked = 0;
+    const flawed: { index: number; found: Finding[] }[] = [];
     const work = () => {
       const until = performance.now() + 8;
       for (; at < jobs.length && performance.now() < until; at += 1) {
         const { row, copy } = jobs[at];
         if (copy) continue;
-        const found = inspect(ready, { cells: row.cells, number: numberAt(numbering, at) }, ruler, hasPicture);
-        if (!found.length) continue;
-        labels += 1;
-        const weight = found.some((finding) => finding.weight === "stop") ? "stop" : "look";
-        if (weight === "stop") stops += 1;
-        rows.set(row.id, { weight, columns: new Set(found.flatMap((finding) => causes.get(finding.part) ?? [])) });
-        for (const finding of found) if (list.length < mostShown) list.push({ index: at, row: row.id, name: row.cells.find((cell) => cell.trim()) ?? "", finding });
+        looked += 1;
+        const found = inspect(ready, { cells: row.cells, number: numberAt(numbering, at) }, ruler, pictureOf);
+        if (found.length) flawed.push({ index: at, found });
       }
       if (at < jobs.length) timer = window.setTimeout(work);
-      else setChecks({ busy: false, count: jobs.length, labels, stops, list, rows });
+      else setChecks({ busy: false, count: jobs.length, ...sumUp(ready, jobs, flawed, looked) });
     };
     setChecks((old) => (old.busy ? old : { ...old, busy: true }));
     timer = window.setTimeout(work, 240);
     return () => window.clearTimeout(timer);
   }, [ready, jobs, numbering, fonts, pictures]);
   return checks;
+}
+
+function sumUp(ready: Ready, jobs: readonly Job[], flawed: readonly { index: number; found: readonly Finding[] }[], looked: number): Omit<Checks, "busy" | "count"> {
+  const times = new Map<string, number>();
+  for (const { found } of flawed) for (const finding of found) times.set(keyOf(finding), (times.get(keyOf(finding)) ?? 0) + 1);
+  const isEvery = (finding: Finding) => looked > 1 && times.get(keyOf(finding)) === looked;
+  const causes = new Map(ready.design.parts.map((part) => [part.id, part.kind === "text" || part.kind === "code" ? fieldsOf(part.text) : part.kind === "picture" && part.from ? [part.from] : []]));
+  const list: Found[] = [];
+  const rows = new Map<number, { weight: Finding["weight"]; columns: ReadonlySet<string> }>();
+  const stops: number[] = [];
+  let more = 0;
+  flawed.forEach(({ index, found }, nth) => {
+    const { row } = jobs[index];
+    if (found.some(({ weight }) => weight === "stop")) stops.push(index);
+    const name = row.cells.find((cell) => cell.trim()) ?? "";
+    if (nth === 0) for (const finding of found) if (isEvery(finding)) list.push({ index, row: row.id, name, finding, every: true });
+    const own = found.filter((finding) => !isEvery(finding));
+    if (!own.length) return;
+    if (list.length < mostShown) for (const finding of own) list.push({ index, row: row.id, name, finding, every: false });
+    else more += 1;
+    rows.set(row.id, { weight: own.some(({ weight }) => weight === "stop") ? "stop" : "look", columns: new Set(own.flatMap(({ part }) => causes.get(part) ?? [])) });
+  });
+  return { labels: flawed.length, stops, list, more, rows };
 }

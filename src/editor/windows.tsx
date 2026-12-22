@@ -8,6 +8,7 @@ import { hasHeader, most, parseText } from "@/label/table";
 import { Dialog } from "@/ui/dialog";
 import { Check } from "@/ui/field";
 import { useBench } from "./bench";
+import { crossedOut } from "./use-export";
 
 /** What to say when the browser refuses to keep something. */
 export const notKept = () => toast.error(t("This browser does not let the page keep anything."), { id: "kept", description: t("Private windows often do that. Save your work as a file instead.") });
@@ -54,10 +55,14 @@ export function PasteWindow({ onClose, onUse }: { onClose: () => void; onUse: (t
           }}
         />
       </div>
-      <p className="says" data-bad={wrong ? "" : undefined} role="status">
+      <p className="says" data-bad={wrong || (cells.length && !rows) ? "" : undefined} role="status">
         <span translate="no">
           {wrong ??
-            (rows ? `${plural(rows, "{count} row", "{count} rows")}, ${plural(Math.max(...cells.map((row) => row.length)), "{count} column", "{count} columns")}` : t("Up to {count} rows at a time.", { count: most.rows }))}
+            (rows
+              ? `${plural(rows, "{count} row", "{count} rows")}, ${plural(Math.max(...cells.map((row) => row.length)), "{count} column", "{count} columns")}`
+              : cells.length
+                ? t("This table has column names but no rows yet.")
+                : t("Up to {count} rows at a time.", { count: most.rows }))}
         </span>
       </p>
       <Check label="The first row holds the column names" checked={named} onChange={setHeader} />
@@ -152,7 +157,7 @@ export function BrokenWindow({ count, onClose, onShow, onAnyway }: { count: numb
         </>
       }
     >
-      <p translate="no">{plural(count, "{count} label would come out with a crossed-out box instead of its code.", "{count} labels would come out with a crossed-out box instead of their code.")}</p>
+      <p translate="no">{crossedOut(count)}</p>
     </Dialog>
   );
 }

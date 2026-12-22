@@ -27,7 +27,7 @@ import { type ReactNode, useMemo, useRef } from "react";
 import { faces, families } from "@/fonts";
 import { plural, t } from "@/i18n";
 import { ruler } from "@/label/canvas";
-import { type CodeKind, codeNames, type Level, levels, problemOf, survives } from "@/label/codes";
+import { type CodeKind, codeNames, type Level, levels, survives } from "@/label/codes";
 import { mend } from "@/label/codes/ean13";
 import { change, type CodePart, type Design, type Edge, fonts, type LinePart, line, type Part, type PicturePart, point, restack, type ShapePart, spread, type TextPart, type Turn } from "@/label/design";
 import { settingOf, textIn } from "@/label/draw";
@@ -68,6 +68,19 @@ export function PartCard({ part }: { part: Part }) {
   return <BoxCard part={part} />;
 }
 
+/** What is wrong with a part of the label in front, if anything. */
+function Flaw({ part }: { part: Part }) {
+  const { flaws } = useBench();
+  return flaws
+    .filter((finding) => finding.part === part.id)
+    .map((finding) => (
+      <p key={finding.text} className="says" data-bad="" role="status">
+        <TriangleAlert size={18} aria-hidden="true" />
+        <span translate="no">{explain(finding)}</span>
+      </p>
+    ));
+}
+
 function TextCard({ part }: { part: TextPart }) {
   const { ready, values } = useBench();
   const edit = useEdit(part);
@@ -79,6 +92,7 @@ function TextCard({ part }: { part: TextPart }) {
     <>
       <Card>
         <WordsField label="Text" value={part.text} onChange={(next) => edit({ text: next })} />
+        <Flaw part={part} />
         <Check label="Break long texts into lines" checked={part.wrap} onChange={(wrap) => edit({ wrap })} />
       </Card>
       <Card>
@@ -128,10 +142,9 @@ function TextCard({ part }: { part: TextPart }) {
 }
 
 function CodeCard({ part }: { part: CodePart }) {
-  const { ready, values, plan, act } = useBench();
+  const { ready, values, plan, act, flaws } = useBench();
   const edit = useEdit(part);
   const text = textIn(ready, part, values);
-  const problem = problemOf(part.code, text, part.level);
   // Check digits can be put right in the table when the code shows one column and nothing else.
   const [only] = fieldsOf(part.text);
   const column = part.code === "ean13" && part.text.trim() === `{${only}}` ? plan.table.columns.findIndex((name) => name.toLocaleLowerCase() === only.toLocaleLowerCase()) : -1;
@@ -148,10 +161,13 @@ function CodeCard({ part }: { part: CodePart }) {
       <Card>
         <Choice legend="Kind of code" value={part.code} onChange={kind} options={(["code128", "ean13", "qr"] as const).map((value) => ({ value, label: codeNames[value], plain: true }))} />
         <WordsField label="Text of the code" rows={1} value={part.text} onChange={(next) => edit({ text: next })} />
-        <p className="says" data-bad={problem ? "" : undefined} role="status">
-          {problem ? <TriangleAlert size={18} aria-hidden="true" /> : <Tick size={18} strokeWidth={3} aria-hidden="true" />}
-          <span translate="no">{problem ? explain(problem) : t("Scans as {text}", { text: text.length > 60 ? `${text.slice(0, 58)}…` : text })}</span>
-        </p>
+        <Flaw part={part} />
+        {!flaws.some((finding) => finding.part === part.id) && (
+          <p className="says" role="status">
+            <Tick size={18} strokeWidth={3} aria-hidden="true" />
+            <span translate="no">{t("Scans as {text}", { text: text.length > 60 ? `${text.slice(0, 58)}…` : text })}</span>
+          </p>
+        )}
         {broken > 0 && (
           <button
             type="button"
@@ -231,6 +247,7 @@ function PictureCard({ part }: { part: PicturePart }) {
           </option>
         ))}
       </Pick>
+      <Flaw part={part} />
       {part.from === undefined ? (
         <button type="button" className="btn small second" onClick={() => files.current?.click()}>
           <ImagePlus size={18} aria-hidden="true" />

@@ -1,5 +1,6 @@
 "use client";
-import { Pencil, Printer, SquareDashed, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Printer, SquareDashed, Trash2 } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { isStraight } from "@/label/calibrate";
@@ -9,16 +10,17 @@ import { Check, NumberField, Pick } from "@/ui/field";
 import { figure, measure } from "@/ui/words";
 import { useBench } from "./bench";
 import { correctionOf } from "./correction";
+import { SheetDrawing } from "./drawing";
 import { Card } from "./part-cards";
 import { paperOf } from "./project";
 
+const perPage = (stock: Stock) => t("{count} per page", { count: placesOn(stock) });
 /** "21 per page, 63.5 × 38.1 mm (L7160)" */
 function describe(stock: Stock): string {
   const size = measure(stock.w, stock.h);
   if (stock.name) return `${stock.name}, ${size}`;
   if (stock.kind === "roll") return size;
-  const count = t("{count} per page", { count: placesOn(stock) });
-  return `${count}, ${size}${stock.codes ? ` (${stock.codes})` : ""}`;
+  return `${perPage(stock)}, ${size}${stock.codes ? ` (${stock.codes})` : ""}`;
 }
 const groups: readonly { title: string; holds: (stock: Stock) => boolean }[] = [
   { title: "Label sheets, A4", holds: (stock) => stock.kind === "sheet" && !stock.plain && paperOf(stock) === "a4" },
@@ -26,6 +28,28 @@ const groups: readonly { title: string; holds: (stock: Stock) => boolean }[] = [
   { title: "Plain paper to cut", holds: (stock) => stock.plain === true },
   { title: "Rolls", holds: (stock) => stock.kind === "roll" },
 ];
+
+/** The chosen paper as a small drawing. The list that opens is the one of the system. */
+function StockPick({ stock, onChange, children }: { stock: Stock; onChange: (id: string) => void; children: ReactNode }) {
+  const id = useId();
+  const size = measure(stock.w, stock.h);
+  return (
+    <div className="field stock-pick">
+      <label htmlFor={id}>Label stock</label>
+      <div>
+        <SheetDrawing stock={stock} />
+        <p aria-hidden="true" translate="no">
+          <b>{stock.name ?? size}</b>
+          <span>{stock.name ? `${size}, ${perPage(stock)}` : `${perPage(stock)}${stock.codes ? ` (${stock.codes})` : ""}`}</span>
+        </p>
+        <ChevronDown size={18} aria-hidden="true" />
+        <select id={id} value={stock.id} onChange={(event) => onChange(event.target.value)}>
+          {children}
+        </select>
+      </div>
+    </div>
+  );
+}
 
 /** Everything about the paper and the order on it. */
 export function SheetCards() {
@@ -48,7 +72,7 @@ export function SheetCards() {
   return (
     <>
       <Card title="Paper">
-        <Pick label="Label stock" value={stock.id} onChange={choose}>
+        <StockPick stock={stock} onChange={choose}>
           {!known && <option value={stock.id}>{describe(stock)}</option>}
           {own.length > 0 && (
             <optgroup label={t("Your own sheets")} data-user-content="">
@@ -68,7 +92,7 @@ export function SheetCards() {
               ))}
             </optgroup>
           ))}
-        </Pick>
+        </StockPick>
         <div className="buttons">
           <button type="button" className="btn small second" onClick={() => open({ kind: "sheet" })}>
             {mine ? <Pencil size={17} aria-hidden="true" /> : <SquareDashed size={17} aria-hidden="true" />}
