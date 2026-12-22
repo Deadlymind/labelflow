@@ -30,7 +30,7 @@ There is no server behind it, no account and no tracking. Files are read, labels
 A static [Next.js](https://nextjs.org) site in strict TypeScript. The only library in the tool itself is SheetJS, which loads in a worker when somebody opens a workbook.
 
 - **One hand draws everything.** [`draw.ts`](src/label/draw.ts) draws a label with a *pen*. There are two: one for a canvas and one for a page of a PDF. The stage, the sheet view, the home page and the file share the same lines of code, so what you see is what you print.
-- **The PDF is written here**, in [`pdf.ts`](src/label/pdf.ts) and [`print.ts`](src/label/print.ts). Shapes stay shapes. Letters become black and white masks at 600 dpi, so Arabic, Hindi or Japanese print exactly as the browser sets them, and a text that comes back on every label is stored once. The work is cut into slices of a few milliseconds, so the page stays alive while thousands of labels are drawn.
+- **The PDF is written here**, in [`pdf.ts`](src/label/pdf.ts) and [`print.ts`](src/label/print.ts). Shapes stay shapes. Letters become black and white masks at 600 dpi, so Arabic, Hindi or Japanese print exactly as the browser sets them. They are packed the way fax machines do it, which keeps files small, and a text that comes back on every label is stored once. The work is cut into slices of a few milliseconds, so the page stays alive while thousands of labels are drawn.
 - **So are the encoders**, in [`codes/`](src/label/codes). They are tested against published patterns, and what they find wrong is said in words.
 - **A design can change its size.** [`resize`](src/label/design.ts) keeps what stands at a margin at that margin and shares the new height out between the gaps, so one design fits a price tag and a parcel.
 - **The table shows five thousand rows** and keeps about thirty of them in the page.
@@ -39,7 +39,7 @@ The folders: `src/label` is the engine and knows nothing about React, `src/edito
 
 ## Development
 
-Use Node.js 26 and npm 12.
+Use Node.js 26.
 
 ```sh
 npm ci

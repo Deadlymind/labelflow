@@ -39,7 +39,7 @@ const builders = {
       text("jam", [5, 31.4, 89.1, 4.4], column("Jam"), 15.5, { weight: 500 }),
       code("code", [5, 39.2, 52, 14.2], "ean13", column("Code")),
       shape("patch", [63.6, 39.2, 30.5, 13.8], { fill: red }),
-      text("weight", [65.6, 39.2, 26.5, 13.8], column("Weight"), 34, { font: "narrow", weight: 900, colour: white, align: "center", stand: "middle" }),
+      text("weight", [65.6, 39.2, 26.5, 13.8], column("Weight"), 30, { font: "narrow", weight: 900, colour: white, align: "center", stand: "middle" }),
     ],
   }),
   jar: ({ own }: Words) => ({

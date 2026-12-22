@@ -138,3 +138,26 @@ test("how quickly it answers", async ({ page }) => {
   await page.waitForTimeout(1500);
   say(`searching: ${await events(page)}`);
 });
+
+type Step = { name: string; ph: string; ts: number; dur?: number; pid: number; tid: number; args?: { name?: string; data?: { url?: string; functionName?: string; elementCount?: number; type?: string }; beginData?: { stackTrace?: unknown }; elementCount?: number; fileName?: string } };
+test("what happens while the editor starts", async ({ page, browser }) => {
+  await page.addInitScript(watching);
+  await browser.startTracing(page, { screenshots: false });
+  await page.goto("/editor/");
+  await page.waitForTimeout(1500);
+  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: Step[] };
+  say(`\n## Starting the editor: ${await started(page)}`);
+  const mains = traceEvents.filter(({ ph, name, args }) => ph === "M" && name === "thread_name" && args?.name === "CrRendererMain");
+  const busy = (one: Step) => traceEvents.filter(({ ph, name, pid, tid }) => ph === "X" && /RunTask/.test(name) && pid === one.pid && tid === one.tid).reduce((sum, { dur = 0 }) => sum + dur, 0);
+  const [main] = [...mains].sort((x, y) => busy(y) - busy(x));
+  const steps = traceEvents.filter(({ ph, pid, tid }) => ph === "X" && pid === main.pid && tid === main.tid).sort((x, y) => x.ts - y.ts || (y.dur ?? 0) - (x.dur ?? 0));
+  const begin = traceEvents.filter(({ name, pid }) => name === "navigationStart" && pid === main.pid).at(-1)?.ts ?? steps[0].ts;
+  const told = ({ args }: Step) => [args?.data?.functionName, args?.data?.url?.split("/").pop(), args?.data?.type, args?.fileName?.split("/").pop(), args?.elementCount].filter(Boolean).join(" ");
+  const open: Step[] = [];
+  for (const step of steps) {
+    if (step.ts < begin || step.ts > begin + 1_200_000) continue;
+    while (open.length && open[open.length - 1].ts + (open[open.length - 1].dur ?? 0) <= step.ts) open.pop();
+    if ((step.dur ?? 0) >= 3000 && open.length < 9) say(`${String(Math.round((step.ts - begin) / 1000)).padStart(5)} ms ${"  ".repeat(open.length)}${((step.dur ?? 0) / 1000).toFixed(1)} ${step.name} ${told(step)}`);
+    open.push(step);
+  }
+});
