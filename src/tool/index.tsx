@@ -102,7 +102,7 @@ export default function LabelFlow() {
     const r = XLSX.utils.decode_range(ws["!ref"]);
     if (r.e.r - r.s.r > 500 || r.e.c - r.s.c >= 80)
       throw new SheetError(
-        "Choose a sheet with 500 rows or fewer plus a header, up to 80 columns.",
+        "Choose a worksheet with a header row, up to 500 data rows and no more than 80 columns.",
       );
     const data = sheet(
       XLSX.utils
@@ -138,7 +138,7 @@ export default function LabelFlow() {
       if (file && !/\.(csv|tsv|txt|xlsx?|ods)$/i.test(file.name))
         throw new SheetError("Choose a CSV, TSV, text, Excel or ODS file.");
       if (file && file.size > 8000000)
-        throw new SheetError("Choose a file smaller than 8 MB.");
+        throw new SheetError("Choose a file no larger than 8 MB.");
       const XLSX = await import("xlsx"),
         csv = !file || /\.(csv|tsv|txt)$/i.test(file.name);
       const data = file
@@ -162,7 +162,7 @@ export default function LabelFlow() {
       const names = b.SheetNames.filter(
         (_, i) => !b.Workbook?.Sheets?.[i]?.Hidden,
       );
-      if (!names.length) throw new SheetError("No visible sheet.");
+      if (!names.length) throw new SheetError("No worksheets are visible.");
       // Keep the current workbook and its selection together until a sheet
       // has been read successfully. Ignore blank cover sheets.
       const first = names.find((n) => {
@@ -229,7 +229,7 @@ export default function LabelFlow() {
       actions={
         <>
           <UploadFile
-            label="Open data"
+            label="Open data file"
             accept=".csv,.tsv,.txt,.xlsx,.xls,.ods"
             onFile={open}
           />
@@ -600,8 +600,8 @@ export default function LabelFlow() {
           )}
           {missingColumn && (
             <p className="bench-error" role="alert">
-              A column code is outside the table. Use a code from the list
-              above.
+              One of the codes refers to a missing column. Use a code from
+              the list above.
             </p>
           )}
           {s.kind === "Badges" && (
@@ -697,7 +697,13 @@ export default function LabelFlow() {
                   onChange={(e) => edit({ copies: +e.target.value })}
                 />
               </Field>
-              <Field label={"Skip " + s.offset + " used spots on sheet 1"}>
+              <Field
+                label={
+                  s.offset === 1
+                    ? "Skip 1 used spot on sheet 1"
+                    : "Skip " + s.offset + " used spots on sheet 1"
+                }
+              >
                 <input
                   type="range"
                   max={m.count - 1}

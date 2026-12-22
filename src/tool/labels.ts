@@ -25,7 +25,7 @@ export function sheet(rows: string[][]) {
   );
   if (cleaned.some((r) => r.some((s) => s.length > 250)))
     throw new SheetError(
-      "Shorten cells to 250 characters or fewer before printing.",
+      "Limit each cell to 250 characters before printing.",
     );
   return {
     headers,
