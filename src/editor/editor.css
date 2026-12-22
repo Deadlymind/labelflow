@@ -409,8 +409,11 @@
 .verdict-bad:hover {
   background: #a52613;
 }
+.menu:has(.findings) {
+  max-width: min(420px, calc(100vw - 16px));
+}
 .findings {
-  width: min(400px, calc(100vw - 36px));
+  width: min(400px, calc(100vw - 32px));
 }
 .findings .menu-item {
   align-items: baseline;

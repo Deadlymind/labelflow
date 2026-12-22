@@ -91,3 +91,12 @@
     padding-block: 10px;
   }
 }
+.sizes-lists section {
+  container-type: inline-size;
+}
+/* In a narrow column the number goes below the size for all of them, not only for the long ones. */
+@container (max-width: 240px) {
+  .sizes li a {
+    display: grid;
+  }
+}

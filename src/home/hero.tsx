@@ -31,10 +31,14 @@ export function Hero({ work }: { work: Work }) {
     });
 
   // One moment on arrival: the machine prints the label of the next row, so everybody sees what it does.
-  const first = useRef(print);
+  // By then the page may speak another language, so the timer takes the newest rows and not the first.
+  const newest = useRef(print);
+  useEffect(() => {
+    newest.current = print;
+  });
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setTimeout(() => first.current(), 700);
+    const timer = window.setTimeout(() => newest.current(), 700);
     return () => window.clearTimeout(timer);
   }, []);
 

@@ -126,6 +126,7 @@
   .source-name {
     flex: none;
     max-width: 32%;
+    margin-inline-end: 8px;
   }
   .source-name h2,
   .bar-paste {

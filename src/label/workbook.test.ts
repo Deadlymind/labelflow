@@ -57,9 +57,24 @@ describe("reading spreadsheets", () => {
     ]);
   });
 
+  it("reads a web page with a table that is called a workbook", async () => {
+    const page = `<html><head><meta charset="utf-8"><style>td { color: red }</style></head><body><table border=1><tr><th>Name</th><th>Artikel &amp; Nr.</th><th>Preis</th></tr><tr><td>Käthe</td><td>0012</td><td>1,50 €</td></tr><tr><td>Rae<br>Chen</td><td>4006381333931</td><td></td></tr></table></body></html>`;
+    expect((await readWorkbook({ bytes: bytes(page), name: "export.xls", language: "de" })).sheets[0].cells).toEqual([
+      ["Name", "Artikel & Nr.", "Preis"],
+      ["Käthe", "0012", "1,50 €"],
+      ["Rae\nChen", "4006381333931", ""],
+    ]);
+    const old = xlsx.write({ SheetNames: ["Jam"], Sheets: { Jam: xlsx.utils.aoa_to_sheet([["Name", "Code"], ["Rae", 4006381333931]]) } }, { type: "string", bookType: "xlml" }) as string;
+    const { sheets } = await readWorkbook({ bytes: bytes(old), name: "export.xls", language: "en" });
+    expect(sheets).toEqual([{ name: "Jam", cells: [["Name", "Code"], ["Rae", "4006381333931"]] }]);
+  });
+
   it("says what is wrong with other files", async () => {
     expect(await problem(readWorkbook({ bytes: new ArrayBuffer(0), name: "a.csv", language: "en" }))).toBe("{name} is empty.");
     expect(await problem(readWorkbook({ bytes: Uint8Array.from([0x89, 0x50, 0, 0, 1]).buffer, name: "a.png", language: "en" }))).toContain("not a table");
     expect(await problem(readWorkbook({ bytes: Uint8Array.from([0x50, 0x4b, 3, 4, 9, 9]).buffer, name: "a.xlsx", language: "en" }))).toContain("could not be read");
+    // Neither a few words nor a page without a table is worth losing the open table for.
+    expect(await problem(readWorkbook({ bytes: bytes("this is no workbook"), name: "a.xlsx", language: "en" }))).toContain("could not be read");
+    expect(await problem(readWorkbook({ bytes: bytes("<!doctype html><p>Please sign in"), name: "a.xls", language: "en" }))).toContain("not a table");
   });
 });

@@ -9,23 +9,37 @@ export type Answer = { ok: Workbook } | { problem: Problem };
 
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 const isOldExcel = (bytes: Uint8Array) => bytes[0] === 0xd0 && bytes[1] === 0xcf;
+const isMarkup = (text: string) => /^\s*<(\?xml|!doctype|html|head|meta|style|table)\b/i.test(text);
+const holdsTable = (text: string) => /<table[\s>]|<(\w+:)?workbook[\s>]/i.test(text);
 
 export async function readWorkbook({ bytes: buffer, name, language }: Request): Promise<Workbook> {
   const bytes = new Uint8Array(buffer);
   if (!bytes.length) throw new LabelError("{name} is empty.", { name });
+  const foreign = () => new LabelError("{name} is not a table. CSV, Excel and OpenDocument files work.", { name });
+  const damaged = () => new LabelError("{name} could not be read. Save it again as .xlsx or .csv and try that.", { name });
+  let page: string | undefined;
   if (!isZip(bytes) && !isOldExcel(bytes)) {
-    // Text, whatever the ending says: some shops export CSV under the name .xls.
-    if (bytes.subarray(0, 4000).includes(0) && !(bytes[0] >= 0xfe)) throw new LabelError("{name} is not a table. CSV, Excel and OpenDocument files work.", { name });
+    // Text, whatever the ending says: some shops export CSV under the name .xls, and others a web page with a table.
+    if (bytes.subarray(0, 4000).includes(0) && !(bytes[0] >= 0xfe)) throw foreign();
     const { text, guessed } = decode(bytes, language);
-    return { sheets: [{ name, cells: parseText(text) }], ...(guessed ? { guessed } : {}) };
+    if (!isMarkup(text)) {
+      const cells = parseText(text);
+      // A few words that only call themselves a workbook must not take the place of the table that is open.
+      if (/\.(xlsx?|ods)$/i.test(name) && cells.every((line) => line.filter((cell) => cell.trim()).length < 2)) throw damaged();
+      return { sheets: [{ name, cells }], ...(guessed ? { guessed } : {}) };
+    }
+    if (!holdsTable(text)) throw foreign();
+    page = text;
   }
   const xlsx = await import("xlsx");
   let book: import("xlsx").WorkBook;
   try {
-    book = xlsx.read(bytes, { type: "array", cellNF: true, cellStyles: true, sheetRows: most.rows + 60 });
+    const options = { cellNF: true, cellStyles: true, sheetRows: most.rows + 60 };
+    // The cells of a web page are taken as they are written, or 0012 would become 12.
+    book = page === undefined ? xlsx.read(bytes, { ...options, type: "array" }) : xlsx.read(page, { ...options, type: "string", raw: true });
   } catch (error) {
-    const locked = error instanceof Error && /password|encrypt/i.test(error.message);
-    throw new LabelError(locked ? "{name} is locked with a password. Save a copy without one and open that." : "{name} could not be read. Save it again as .xlsx or .csv and try that.", { name });
+    if (error instanceof Error && /password|encrypt/i.test(error.message)) throw new LabelError("{name} is locked with a password. Save a copy without one and open that.", { name });
+    throw damaged();
   }
   const local = localFigures(language);
   // What is hidden in the spreadsheet is not meant for paper: worksheets, columns, and rows left out by a filter.

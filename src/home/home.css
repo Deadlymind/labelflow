@@ -11,6 +11,10 @@
   z-index: 2;
   padding: 14px var(--gutter) 0;
 }
+/* Always a second line, because the roll passes where the end of a single one would be. */
+.hero .stickers > :last-child {
+  display: block;
+}
 /* The strip leaves a triangle free on both sides. The headline and the table reach into them. */
 .hero .press {
   margin-block: calc(-0.62 * var(--drop)) calc(-0.4 * var(--drop));

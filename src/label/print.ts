@@ -164,9 +164,11 @@ export async function makePdf(job: PrintJob, ruler: Ruler, { sheet, signal, onPr
   if (!all) throw new LabelError("There is no label to print. Switch on at least one row.");
   const sheets = sheet === undefined ? Array.from({ length: all }, (_, index) => index) : [sheet];
 
+  // A letter that only one name has may lie in its own piece of a typeface, so every row is asked, but none twice.
+  const rows = [...new Map(jobs.map((one, index) => [one.row, index])).values()];
   await fontsFor(
     ready.design.parts.flatMap((part) => {
-      if (part.kind === "text") return jobs.slice(0, 3000).map((one, index) => ({ font: part.font, weight: part.weight, text: textIn(ready, part, valuesOf(one, index, numbering)) }));
+      if (part.kind === "text") return rows.map((index) => ({ font: part.font, weight: part.weight, text: textIn(ready, part, valuesOf(jobs[index], index, numbering)) }));
       return part.kind === "code" && part.readable ? [{ font: "plain" as const, weight: 500, text: "0123456789 ABCxyz" }] : [];
     }),
   );

@@ -50,6 +50,43 @@ describe("setting text", () => {
   });
 });
 
+describe("scripts that reach further than Latin letters", () => {
+  /** The highest and the lowest place the letters come to. `up` and `down` are measured on the typefaces. */
+  const reach = (text: string, up: number, down: number, more: object = {}) => {
+    const set = setText({ text, font: "narrow", size: 21.17, w: 89.1, h: 13.9, wrap: false, stand: "top", ...more }, measure, 1);
+    return { from: set.first - up * set.size, to: set.first + (set.lines.length - 1) * set.step + down * set.size, set };
+  };
+  /** What stands below a name on the product label starts here. */
+  const next = 18.6;
+
+  it.each([
+    ["Arabic", "سامي بلحاج", 0.714, 0.421],
+    ["Urdu", "پنکی چوہدری", 0.714, 0.305],
+    ["Hindi", "स्ट्रॉबेरी", 0.896, 0.207],
+    ["Bengali", "চৌধুরী", 0.912, 0.228],
+    ["Japanese", "鈴木 聡", 0.85, 0.09],
+    ["Korean", "김서연", 0.84, 0.09],
+  ])("keeps %s clear of the lines above and below", (_, text, up, down) => {
+    const { from, to, set } = reach(text, up, down);
+    expect(from).toBeGreaterThan(-0.3);
+    expect(to).toBeLessThan(next);
+    // Smaller than Latin letters of the same setting, but not lost in the space.
+    expect(set.size).toBeGreaterThan(12);
+    expect(set.spills).toBe(false);
+  });
+
+  it("puts them in the middle with everything that hangs down", () => {
+    const { from, to } = reach("سامي بلحاج", 0.74, 0.42, { stand: "middle", size: 6 });
+    expect(from).toBeCloseTo(13.9 - to, 5);
+  });
+
+  it("leaves Latin letters as they were", () => {
+    const { set } = reach("Sami Belhadj", 0.655, 0.2, { w: 200 });
+    expect(set.size).toBeCloseTo(21.17, 5);
+    expect(set.first).toBeCloseTo(shapes.narrow.cap * 21.17, 5);
+  });
+});
+
 it("finds the reading direction by the first letter", () => {
   expect(readsLeftwards("250 غ")).toBe(true);
   expect(readsLeftwards("Quince سفرجل")).toBe(false);

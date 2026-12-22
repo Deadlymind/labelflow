@@ -384,7 +384,7 @@ test.describe("tables", () => {
     for (const [name, text, says] of [
       ["empty.csv", "", "empty.csv is empty."],
       ["blank.csv", "\n\n", "This table is empty."],
-      ["broken.xlsx", "this is no workbook", "broken.xlsx"],
+      ["broken.xlsx", "this is no workbook", "broken.xlsx could not be read."],
       ["odd.labelflow", "{}", "odd.labelflow is not a file from LabelFlow, or it is damaged."],
     ] as const) {
       await files(page).setInputFiles(csv(name, text));

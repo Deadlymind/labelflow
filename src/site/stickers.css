@@ -27,6 +27,10 @@
   line-height: 1.25;
   padding-block: 0.02em 0.1em;
 }
+/* These signs fill the whole height of a line, so the same size looks a third larger. */
+:is([lang="ja"], [lang="zh"], [lang="ko"]) .stickers {
+  --size: clamp(58px, min(8vw, 13.5svh), 146px);
+}
 :is([lang="ja"], [lang="zh"], [lang="ko"]) .stickers .sticker {
   line-height: 1;
   padding-block: 0.08em 0.14em;

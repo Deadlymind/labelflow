@@ -41,7 +41,7 @@
   width: calc(100 * var(--mm));
   height: 0;
 }
-/* A hair wider than up to the axis, so no gap shows where the paper starts to bend. */
+/* The labels reach a hair further than the paper below them, so no seam shows where both start to bend. */
 .press-liner,
 .press-flat {
   inset-block: 0;
@@ -49,6 +49,7 @@
   right: calc(100% - var(--axis) - 0.5 * var(--mm));
 }
 .press-liner {
+  right: calc(100% - var(--axis));
   background: var(--liner);
 }
 .press-shadow {
