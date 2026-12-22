@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import * as xlsx from "xlsx";
+import { readWorkbook } from "./workbook";
+
+const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
+const problem = async (work: Promise<unknown>) => {
+  try {
+    await work;
+  } catch (error) {
+    return (error as { problem?: { text: string } }).problem?.text;
+  }
+  return undefined;
+};
+
+function book(): ArrayBuffer {
+  const sheet = xlsx.utils.aoa_to_sheet([
+    ["Name", "Code", "Baked", "Price", "Parcel"],
+    ["Rae", 4006381333931, 46146, 1234.5, "0012"],
+  ]);
+  sheet.C2.z = "m/d/yy";
+  sheet.D2.z = '#,##0.00 "€"';
+  const file = xlsx.utils.book_new();
+  xlsx.utils.book_append_sheet(file, sheet, "People");
+  xlsx.utils.book_append_sheet(file, xlsx.utils.aoa_to_sheet([["Only one"]]), "Notes");
+  return xlsx.write(file, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+}
+
+describe("reading spreadsheets", () => {
+  it("keeps long article numbers, leading zeros, local dates and local figures", async () => {
+    const { sheets } = await readWorkbook({ bytes: book(), name: "jam.xlsx", language: "de" });
+    expect(sheets.map((sheet) => sheet.name)).toEqual(["People", "Notes"]);
+    expect(sheets[0].cells[1]).toEqual(["Rae", "4006381333931", "04.05.26", "1.234,50 €", "0012"]);
+    const english = await readWorkbook({ bytes: book(), name: "jam.xlsx", language: "en" });
+    expect(english.sheets[0].cells[1]).toEqual(["Rae", "4006381333931", "5/4/26", "1,234.50 €", "0012"]);
+  });
+
+  it("reads text under any ending", async () => {
+    expect((await readWorkbook({ bytes: bytes("Name;City\nRae;Oslo"), name: "shop.xls", language: "en" })).sheets[0].cells).toEqual([
+      ["Name", "City"],
+      ["Rae", "Oslo"],
+    ]);
+  });
+
+  it("says what is wrong with other files", async () => {
+    expect(await problem(readWorkbook({ bytes: new ArrayBuffer(0), name: "a.csv", language: "en" }))).toBe("{name} is empty.");
+    expect(await problem(readWorkbook({ bytes: Uint8Array.from([0x89, 0x50, 0, 0, 1]).buffer, name: "a.png", language: "en" }))).toContain("not a table");
+    expect(await problem(readWorkbook({ bytes: Uint8Array.from([0x50, 0x4b, 3, 4, 9, 9]).buffer, name: "a.xlsx", language: "en" }))).toContain("could not be read");
+  });
+});

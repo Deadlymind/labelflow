@@ -1,0 +1,190 @@
+.skip {
+  position: absolute;
+  z-index: 60;
+  inset-inline-start: 12px;
+  top: -80px;
+  padding: 12px 18px;
+  border-radius: 7px;
+  background: var(--button);
+  color: var(--on-button);
+  font-weight: 700;
+}
+.skip:focus {
+  top: 12px;
+}
+
+.top {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3vw, 44px);
+  min-height: 68px;
+  padding: 10px var(--gutter);
+}
+/* The black marks on the edge of the liner tell a printer where the next label starts. */
+.top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 34px, transparent 34px 226px);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 900 30px/1 var(--narrow);
+  text-decoration: none;
+}
+.brand img {
+  border-radius: 8px;
+}
+.top-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px clamp(14px, 2vw, 30px);
+}
+.top-links a {
+  padding-block: 10px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.top-links a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.top-links a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+}
+.top-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.tool {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  flex: none;
+}
+.tool:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.top .ld-lang {
+  height: 44px;
+  min-width: 44px;
+  border-radius: 7px;
+  font: 700 14px/1 var(--plain);
+}
+.dark .sun,
+:root:not(.dark) .moon {
+  display: none;
+}
+.top-menu {
+  display: none;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 0 auto auto;
+  width: min(340px, 86vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 12px 20px 24px;
+  border: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+[dir="rtl"] .drawer {
+  inset: 0 auto auto 0;
+}
+.drawer::backdrop {
+  background: rgb(30 24 8 / 0.6);
+}
+.drawer > .tool {
+  margin-inline-start: auto;
+  display: grid;
+}
+.drawer nav {
+  display: grid;
+  margin-top: 10px;
+}
+.drawer a {
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  font: 800 34px/1.1 var(--narrow);
+  text-decoration: none;
+}
+.drawer a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 30px var(--gutter) 34px;
+  background: var(--night);
+  color: var(--on-night);
+}
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.foot a {
+  padding-block: 10px;
+  text-underline-offset: 4px;
+}
+.foot :focus-visible {
+  outline-color: #f2c36b;
+}
+
+@media (max-width: 860px) {
+  .top {
+    min-height: 60px;
+    padding-block: 10px 6px;
+  }
+  .top-links {
+    display: none;
+  }
+  .top-menu {
+    display: inline-grid;
+  }
+  .top-tools {
+    gap: 0;
+  }
+  .brand {
+    font-size: 27px;
+    gap: 8px;
+  }
+}
+@media (max-width: 380px) {
+  .top .tool,
+  .top .ld-lang {
+    width: 40px;
+    min-width: 40px;
+  }
+}
+@media print {
+  .top,
+  .foot,
+  .skip {
+    display: none;
+  }
+}

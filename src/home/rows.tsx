@@ -1,0 +1,62 @@
+"use client";
+import { useEffect, useRef } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
+type Props = {
+  /** Name and jam of each row. */
+  rows: readonly (readonly string[])[];
+  /** The row whose label came last. */
+  active: number;
+  onEdit: (row: number, column: number, text: string) => void;
+};
+
+/** The small table beside the machine. */
+export function Rows({ rows, active, onEdit }: Props) {
+  useLocale();
+  const box = useRef<HTMLDivElement>(null);
+  // The row being printed comes into view inside the table. The page itself stays where it is.
+  useEffect(() => {
+    const list = box.current;
+    const row = list?.querySelector<HTMLElement>(`[data-row="${active}"]`);
+    if (!list || !row) return;
+    const head = list.querySelector("thead")?.clientHeight ?? 0;
+    const [top, bottom] = [row.offsetTop - head, row.offsetTop + row.offsetHeight];
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [active]);
+  return (
+    <div className="rows" ref={box}>
+      <table>
+        <caption>Type over a name and the next label carries it.</caption>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">Name</th>
+            <th scope="col">Jam</th>
+          </tr>
+        </thead>
+        <tbody data-user-content="">
+          {rows.map((cells, row) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the rows of this table never move
+            <tr key={row} data-row={row} data-active={row === active ? "" : undefined}>
+              <th scope="row">{row + 1}</th>
+              {[0, 1].map((column) => (
+                <td key={column}>
+                  <input
+                    value={cells[column]}
+                    maxLength={80}
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-label={column ? t("Jam in row {number}", { number: row + 1 }) : t("Name in row {number}", { number: row + 1 })}
+                    onChange={(event) => onEdit(row, column, event.target.value)}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

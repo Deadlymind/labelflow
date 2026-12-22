@@ -1,0 +1,203 @@
+/*
+  The machine is measured in millimetres, like the labels: --mm is one of them on
+  screen. The strip runs through the first screen at an angle, from the roll at the
+  end of the line down to its start, and passes the print head on the way.
+*/
+.press {
+  --tilt: 8.5deg;
+  --thick: calc(66 * var(--mm));
+  --head-at: 65%;
+  /* From the print head to the axis of the roll, in mm. The script reads it too. */
+  --reach: 87;
+  --head: #1e1808;
+  position: relative;
+  height: calc(var(--thick) + 100vw * tan(var(--tilt)));
+  pointer-events: none;
+}
+.dark .press {
+  --head: #0d0a03;
+}
+.press-strip,
+.press-head {
+  position: absolute;
+  inset: 0;
+  top: calc(50% - var(--thick) / 2);
+  height: var(--thick);
+  rotate: calc(-1 * var(--tilt));
+}
+[dir="rtl"] .press-strip {
+  scale: -1 1;
+  rotate: var(--tilt);
+}
+[dir="rtl"] .press-label {
+  scale: -1 1;
+}
+.press-strip > * {
+  position: absolute;
+}
+.press-ruler {
+  width: calc(100 * var(--mm));
+  height: 0;
+}
+.press-liner,
+.press-shadow {
+  inset-block: 0;
+  left: -20%;
+  right: calc(100% - var(--head-at) - var(--reach) * var(--mm));
+  background: var(--liner);
+}
+.press-shadow {
+  inset-block: calc(4 * var(--mm)) calc(-4 * var(--mm));
+  right: calc(100% - var(--head-at) - (var(--reach) + 35) * var(--mm));
+  background: var(--groove);
+}
+/* The stick the roll turns on. */
+.press-core {
+  inset-block: calc(-7 * var(--mm));
+  left: calc(var(--head-at) + (var(--reach) - 8) * var(--mm));
+  width: calc(16 * var(--mm));
+  border-radius: calc(1.5 * var(--mm));
+  background: var(--head);
+}
+.press-flat {
+  inset-block: 0;
+  left: -20%;
+  right: calc(100% - var(--head-at) - var(--reach) * var(--mm));
+  overflow: clip;
+}
+.press-flat > div {
+  position: absolute;
+  inset-block: 0;
+  right: calc(var(--reach) * var(--mm));
+  width: 0;
+}
+.press-ink {
+  inset-block: 0;
+  left: -20%;
+  right: calc(100% - var(--head-at));
+  overflow: clip;
+}
+.press-ink > div {
+  position: absolute;
+  inset-block: 0;
+  left: 100%;
+  will-change: transform;
+}
+.press-blank,
+.press-label {
+  position: absolute;
+  top: calc(4.5 * var(--mm));
+}
+.press-blank,
+.press-turn {
+  border-radius: calc(2 * var(--mm));
+  background: var(--label);
+}
+.press-blank::after,
+.press-mark {
+  content: "";
+  position: absolute;
+  background: #1e1808;
+}
+.press-blank::after {
+  left: calc(100% + 0.6 * var(--mm));
+  bottom: calc(-3.7 * var(--mm));
+  width: calc(2.8 * var(--mm));
+  height: calc(6 * var(--mm));
+}
+.press-roll {
+  inset-block: 0;
+  left: calc(var(--head-at) + var(--reach) * var(--mm));
+  width: calc(38 * var(--mm));
+  overflow: clip;
+  background: var(--liner);
+}
+.press-roll > div {
+  position: absolute;
+  inset: 0;
+}
+/* The round side of the roll in three flat tones. */
+.press-roll::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0 60%, rgb(30 24 8 / 0.1) 60% 82%, rgb(30 24 8 / 0.24) 82% 94%, rgb(30 24 8 / 0.46) 94%);
+}
+.press-turn {
+  position: absolute;
+  top: calc(4.5 * var(--mm));
+  height: calc(57 * var(--mm));
+}
+.press-mark {
+  bottom: calc(0.8 * var(--mm));
+  height: calc(6 * var(--mm));
+}
+
+.press-head::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(-8 * var(--mm)) calc(-6 * var(--mm));
+  inset-inline-start: calc(var(--head-at) - 11 * var(--mm));
+  width: calc(22 * var(--mm));
+  border-radius: calc(2.5 * var(--mm));
+  background: var(--head);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--groove) 60%, transparent);
+}
+[dir="rtl"] .press-head {
+  rotate: var(--tilt);
+}
+.press-name {
+  position: absolute;
+  top: calc(-2 * var(--mm));
+  inset-inline-start: calc(var(--head-at) - 5.6 * var(--mm));
+  writing-mode: vertical-rl;
+  font: 900 calc(12.5 * var(--mm)) / 0.9 var(--narrow);
+  color: #f2c36b;
+}
+
+/* The one red thing: press it and a label comes, hold it and they keep coming. */
+.knob {
+  --round: max(82px, 29 * var(--mm));
+  position: absolute;
+  top: calc(100% - var(--round) / 2 + 5 * var(--mm));
+  inset-inline-start: calc(var(--head-at) - var(--round) / 2);
+  width: var(--round);
+  height: var(--round);
+  padding: 4px;
+  border-radius: 50%;
+  background: #c5321c;
+  box-shadow: 0 0 0 calc(2.6 * var(--mm)) var(--head);
+  color: #fff;
+  font: 900 calc(var(--round) * 0.33) / 1 var(--narrow);
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  transition:
+    scale 0.12s,
+    background-color 0.12s;
+}
+.knob:hover {
+  background: #d43a22;
+}
+.knob:active,
+.knob[data-down] {
+  scale: 0.93;
+  background: #a72512;
+}
+.knob:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: -8px;
+}
+.knob.long {
+  font-size: calc(var(--round) * 0.23);
+}
+
+@media (max-width: 760px) {
+  .press {
+    --reach: 33;
+    --head-at: 67%;
+  }
+}

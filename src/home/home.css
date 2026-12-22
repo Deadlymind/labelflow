@@ -1,0 +1,141 @@
+.hero {
+  /* One millimetre of label on this screen. */
+  --mm: clamp(2.1px, min(0.22vw, 0.41svh), 4.7px);
+  --drop: calc(100vw * tan(8.5deg));
+  overflow: clip;
+  padding-bottom: 44px;
+}
+.hero .stickers {
+  position: relative;
+  z-index: 2;
+  padding: 18px var(--gutter) 0;
+}
+/* The strip leaves a triangle free on both sides. The headline and the table reach into them. */
+.hero .press {
+  margin-block: calc(-0.42 * var(--drop)) calc(-0.46 * var(--drop));
+}
+.hero-foot {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 7fr);
+  align-items: end;
+  gap: 32px clamp(32px, 9vw, 150px);
+  padding-inline: var(--gutter);
+}
+.hero-lead {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding-top: calc(0.5 * var(--drop));
+}
+.hero-lead p {
+  max-width: 33em;
+  font-size: clamp(17px, 1.35vw, 21px);
+  font-weight: 500;
+  line-height: 1.42;
+}
+.hero-lead .btn {
+  min-height: 56px;
+  padding-inline: 26px;
+  font-size: 19px;
+}
+
+.rows {
+  position: relative;
+  max-height: 268px;
+  overflow: auto;
+  border: 2px solid #1e1808;
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+.dark .rows {
+  border-color: var(--edge);
+}
+.rows table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.rows caption {
+  padding: 9px 14px 10px;
+  background: #1e1808;
+  color: #fff6e0;
+  font-weight: 650;
+  text-align: start;
+}
+.rows thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--panel-tint);
+}
+.rows thead th {
+  padding: 6px 10px;
+  text-align: start;
+}
+.rows tbody tr {
+  border-top: 1px solid var(--line);
+}
+.rows tbody th {
+  width: 42px;
+  color: var(--panel-quiet);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rows tbody tr[data-active] th {
+  background: #c5321c;
+  color: #fff;
+}
+.rows td {
+  padding: 0;
+}
+.rows input {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  font-weight: 550;
+}
+.rows tbody tr:hover {
+  background: var(--panel-tint);
+}
+.rows input:focus {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.home-title,
+.objects h2,
+.scan h2,
+.started h2,
+.sizes h2 {
+  font-size: clamp(50px, 6vw, 104px);
+}
+
+@media (max-width: 760px) {
+  .hero-foot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .hero .stickers {
+    padding-top: 12px;
+  }
+  .hero .press {
+    margin-block: calc(-0.2 * var(--drop)) 28px;
+  }
+  .rows {
+    order: -1;
+    max-height: 214px;
+  }
+  .hero-lead {
+    padding-top: 0;
+    gap: 16px;
+  }
+  .hero-lead .btn {
+    width: 100%;
+  }
+}
+:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(.objects, .scan, .started, .sizes) h2 {
+  font-size: clamp(34px, 4.2vw, 68px);
+}

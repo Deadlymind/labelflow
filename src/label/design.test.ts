@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { correctionFrom, plausible, targetFor } from "./calibrate";
+import { bind, change, columnsOf, type Design, duplicate, line, mirrored, readDesign, renameIn, resize, restack } from "./design";
+import { codeLayout, inspect, prepare, strangers } from "./draw";
+import { moveBox, sizeBox } from "./snap";
+import { stockFor, template, templates } from "./templates";
+
+const design = template("product");
+const at = (one: Design, id: string) => one.parts.find((part) => part.id === id);
+/** A pretend typeface: every letter is half as wide as it is tall. */
+const ruler = () => (text: string) => text.length / 2;
+
+describe("templates", () => {
+  it("stay inside their label, on A4 and on US Letter", () => {
+    for (const id of templates) {
+      for (const paper of ["a4", "letter"] as const) {
+        const { w, h } = stockFor(id, paper);
+        const fitted = template(id, { w, h });
+        expect([id, fitted.w, fitted.h]).toEqual([id, w, h]);
+        for (const part of fitted.parts) {
+          expect([id, part.id, part.x >= -0.01, part.y >= -0.01, part.x + part.w <= w + 0.01, part.y + part.h <= h + 0.01]).toEqual([id, part.id, true, true, true, true]);
+        }
+      }
+    }
+  });
+
+  it("ask only for columns of the sample", () => {
+    for (const id of templates) expect(strangers(template(id), ["Name", "Jam", "Award", "Weight", "Code"])).toEqual([]);
+  });
+
+  it("come back unchanged after a trip through a file", () => {
+    for (const id of templates) {
+      const read = readDesign(JSON.parse(JSON.stringify(template(id))));
+      expect(read?.parts.map(({ id: _, turn: __, ...part }) => part)).toEqual(template(id).parts.map(({ id: _, ...part }) => (part.kind === "box" ? { oval: false, ...part } : part)));
+    }
+  });
+});
+
+describe("designs", () => {
+  it("scale evenly and keep bands at the edges", () => {
+    const badge = resize(template("badge"), 120, 66.25);
+    expect(at(badge, "band")).toMatchObject({ x: 0, y: 0, w: 120 });
+    const small = resize(design, design.w / 2, design.h / 2);
+    expect(at(small, "code")).toMatchObject({ w: 26, h: 7.3 });
+    expect(at(small, "name")).toMatchObject({ size: 31.5 });
+  });
+
+  it("swap sides for right-to-left languages, and back again", () => {
+    expect(at(mirrored(design), "event")).toMatchObject({ align: "right", x: expect.closeTo(34.1, 5) });
+    const back = mirrored(mirrored(design));
+    back.parts.forEach((part, index) => {
+      expect(part.x).toBeCloseTo(design.parts[index].x, 6);
+    });
+  });
+
+  it("move parts through the layers", () => {
+    const order = (one: Design) => one.parts.slice(-3).map((part) => part.id);
+    expect(order(design)).toEqual(["code", "patch", "weight"]);
+    expect(order(restack(design, new Set(["code"]), "forward"))).toEqual(["patch", "code", "weight"]);
+    expect(order(restack(design, new Set(["code"]), "front"))).toEqual(["patch", "weight", "code"]);
+    expect(restack(design, new Set(["weight"]), "back").parts[0].id).toBe("weight");
+    expect(order(restack(design, new Set(["patch", "weight"]), "backward"))).toEqual(["patch", "weight", "code"]);
+  });
+
+  it("line up one part with the label and several with each other", () => {
+    expect(at(line(design, new Set(["code"]), "centre"), "code")?.x).toBeCloseTo((99.1 - 52) / 2, 5);
+    const both = line(design, new Set(["code", "patch"]), "bottom");
+    expect(at(both, "patch")?.y).toBeCloseTo(38.8, 5);
+  });
+
+  it("copy parts with names of their own", () => {
+    const { design: next, ids } = duplicate(design, new Set(["code", "patch"]));
+    expect(next.parts).toHaveLength(design.parts.length + 2);
+    expect(new Set(next.parts.map((part) => part.id)).size).toBe(next.parts.length);
+    expect(ids).toHaveLength(2);
+  });
+
+  it("follow a renamed column and bind to a new table", () => {
+    expect(columnsOf(renameIn(design, "name", "Guest"))).toContain("Guest");
+    const { design: bound, moved } = bind(design, ["SKU", "Product", "Size", "Price"], [["4006381333931", "Pencil", "HB", "1.20"]]);
+    expect(moved).toEqual([
+      { from: "Code", to: "SKU" },
+      { from: "Name", to: "Product" },
+      { from: "Jam", to: "Size" },
+      { from: "Weight", to: "Price" },
+    ]);
+    expect(columnsOf(bound)).toEqual(["Product", "Size", "SKU", "Price"]);
+    expect(bind(design, ["Name", "Jam", "Weight", "Code"], []).moved).toEqual([]);
+  });
+
+  it("refuse a file that is something else and mend odd values", () => {
+    expect(readDesign({ hello: 1 })).toBeUndefined();
+    expect(readDesign({ w: 50, h: 30, parts: [{ kind: "text", text: 5, size: 9999, colour: "red" }, { kind: "rocket" }, null] })?.parts).toEqual([expect.objectContaining({ kind: "text", text: "", size: 400, colour: "#1e1808" })]);
+  });
+});
+
+describe("checking a label", () => {
+  const columns = ["Name", "Jam", "Award", "Weight", "Code"];
+  const values = (code: string, name = "Rae") => ({ cells: [name, "Quince", "", "250 g", code], number: "1" });
+
+  it("stops at a code that cannot be right", () => {
+    expect(inspect(prepare(design, columns), values("2000000000015"), ruler)).toEqual([]);
+    expect(inspect(prepare(design, columns), values("2000000000016"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "stop" })]);
+  });
+
+  it("warns about bars that are too thin and text that spills", () => {
+    const thin = change(design, "code", (part) => ({ ...part, w: 20 }));
+    expect(inspect(prepare(thin, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look", values: { width: 0.19, needed: 0.264 } })]);
+    expect(inspect(prepare(design, columns), values("2000000000015", "x".repeat(200)), ruler)).toEqual([expect.objectContaining({ part: "name", weight: "look" })]);
+  });
+
+  it("puts the digits of an EAN below their bars", () => {
+    const { digits, module, rects } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 104, h: 30 }, "2000000000015");
+    expect(module).toBe(1);
+    expect(rects[0].x).toBe(9);
+    expect(digits.map((digit) => digit.text).join("")).toBe("2000000000015");
+    expect(digits[1].x).toBe(9 + 3 + 3.5);
+    expect(digits[12].x).toBe(9 + 50 + 35 + 3.5);
+  });
+});
+
+describe("dragging", () => {
+  const label = { w: 100, h: 50 };
+  const box = { x: 10, y: 10, w: 20, h: 10 };
+  const scene = { label, others: [{ x: 60, y: 30, w: 10, h: 10 }], reach: 1 };
+
+  it("sticks to edges and middles and shows why", () => {
+    const { dx, dy, guides } = moveBox(box, 29.4, 5.2, scene);
+    expect([box.x + dx, box.y + dy]).toEqual([40, 15]);
+    expect(guides.map((guide) => [guide.axis, guide.at])).toEqual([
+      ["x", 50],
+      ["y", 25],
+    ]);
+    expect(moveBox(box, 30.6, 0, { ...scene, free: true })).toEqual({ dx: 30.6, dy: 0, guides: [] });
+  });
+
+  it("rounds to half millimetres where nothing is near", () => {
+    const { dx, guides } = moveBox(box, 3.2, 0, { ...scene, others: [] });
+    expect(box.x + dx).toBe(13);
+    expect(guides).toEqual([]);
+  });
+
+  it("keeps the opposite corner still and the proportions when asked", () => {
+    expect(sizeBox(box, "nw", -4, -4, { ...scene, free: true }).box).toEqual({ x: 6, y: 6, w: 24, h: 14 });
+    expect(sizeBox(box, "se", 20, 0, { ...scene, free: true }, true).box).toEqual({ x: 10, y: 10, w: 40, h: 20 });
+    expect(sizeBox(box, "e", -100, 0, { ...scene, free: true }).box.w).toBe(1);
+  });
+});
+
+describe("calibration", () => {
+  const target = targetFor({ w: 210, h: 297 });
+
+  it("undoes what the printer does", () => {
+    // A printer that moves everything 1.5 mm to the right and shrinks it by 1 %.
+    const printed = (place: number) => 1.5 + 0.99 * place;
+    const { sx, dx } = correctionFrom({ ...target, left: printed(20), across: 99 }, target);
+    for (const place of [0, 7.25, 105, 203]) expect(printed(place * sx + dx)).toBeCloseTo(place, 6);
+  });
+
+  it("changes nothing for a straight printer and spots typing mistakes", () => {
+    expect(correctionFrom(target, target)).toEqual({ sx: 1, sy: 1, dx: 0, dy: 0 });
+    expect(plausible(target, target)).toBe(true);
+    expect(plausible({ ...target, across: 10 }, target)).toBe(false);
+  });
+
+  it("fits its cross on the smallest roll", () => {
+    const small = targetFor({ w: 57, h: 32 });
+    expect(small).toEqual({ left: 5, top: 5, across: 40, down: 20 });
+  });
+});

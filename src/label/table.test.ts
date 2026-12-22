@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { LabelError } from "./problem";
+import { addRow, arrange, decode, delimiterOf, fileOrder, hasHeader, parseText, pasteCells, removeColumn, renameColumn, setCell, switchRows, tableFrom, uniqueNames } from "./table";
+
+const unnamed = (number: number) => `Column ${number}`;
+const table = (raw: string[][]) => tableFrom(raw, { name: "people.csv", unnamed });
+const people = table([
+  ["Name", "City"],
+  ["Rae", "Oslo"],
+  ["Tom", "Zürich"],
+  ["Rae", "Oslo"],
+]);
+
+describe("reading text", () => {
+  it("handles quotes, doubled quotes and line breaks inside cells", () => {
+    expect(parseText('Name,Note\r\n"Chen, Rae","says ""hi""\nand leaves"\r\n')).toEqual([
+      ["Name", "Note"],
+      ["Chen, Rae", 'says "hi"\nand leaves'],
+    ]);
+  });
+
+  it("finds out what separates the columns", () => {
+    expect(delimiterOf("Name;Price\nJam;1,50\nTea;2,20")).toBe(";");
+    expect(delimiterOf("Name\tPrice\nJam, red\t1\n")).toBe("\t");
+    expect(delimiterOf("Name|City\nRae|Oslo")).toBe("|");
+    expect(delimiterOf("Name\nRae")).toBe(",");
+  });
+
+  it("keeps a quote in the middle of a cell and empty cells at the end", () => {
+    expect(parseText('a,5" pipe,\nb,,')).toEqual([
+      ["a", '5" pipe', ""],
+      ["b", "", ""],
+    ]);
+  });
+
+  it("reads old encodings when a file is not UTF-8", () => {
+    expect(decode(Uint8Array.from([0x47, 0x72, 0xfc, 0xdf, 0x65]), "de")).toEqual({ text: "Grüße", guessed: "windows-1252" });
+    expect(decode(Uint8Array.from([0xff, 0xfe, 0x41, 0x00]), "de")).toEqual({ text: "A" });
+    expect(decode(new TextEncoder().encode("Zürich"), "de")).toEqual({ text: "Zürich" });
+  });
+});
+
+describe("shaping a table", () => {
+  it("skips blank rows, cuts empty columns at the end and names the rest", () => {
+    const result = table([[], ["Name", "", "name", ""], ["", ""], ["Rae", "x", "y", " "]]);
+    expect(result.columns).toEqual(["Name", "Column 2", "name 2"]);
+    expect(result.rows).toEqual([{ id: 1, cells: ["Rae", "x", "y"] }]);
+  });
+
+  it("keeps braces out of column names", () => {
+    expect(uniqueNames(["a {b}", "a b"], unnamed)).toEqual(["a b", "a b 2"]);
+  });
+
+  it("takes the first row as a record when asked", () => {
+    const raw = [["Rae", "Oslo"], ["Tom", "Zürich"]];
+    expect(tableFrom(raw, { name: "", unnamed, header: false })).toMatchObject({ columns: ["Column 1", "Column 2"], rows: [{ cells: ["Rae", "Oslo"] }, { cells: ["Tom", "Zürich"] }] });
+    expect(hasHeader([["Name", "Phone"], ["Rae", "2024"]])).toBe(true);
+    expect(hasHeader([["Rae", "rae@example.com"], ["Tom", "tom@example.com"]])).toBe(false);
+  });
+
+  it("explains why it cannot take a table", () => {
+    expect(() => table([])).toThrow(LabelError);
+    expect(() => table([["Name"]])).toThrow("no rows yet");
+    expect(() => table([["Name"], ...Array.from({ length: 5001 }, () => ["x"])])).toThrow("up to");
+  });
+});
+
+describe("working with rows", () => {
+  it("filters, sorts by number and skips repeated rows without touching the source", () => {
+    expect(arrange(people.rows, { ...fileOrder, query: "ZÜR" }).map((row) => row.id)).toEqual([2]);
+    expect(arrange(people.rows, { ...fileOrder, unique: true }).map((row) => row.id)).toEqual([1, 2]);
+    const parcels = table([["Box"], ["10"], ["9"], ["100"]]);
+    expect(arrange(parcels.rows, { ...fileOrder, sort: 0 }).map((row) => row.cells[0])).toEqual(["9", "10", "100"]);
+    expect(arrange(parcels.rows, { ...fileOrder, sort: 0, reverse: true }).map((row) => row.cells[0])).toEqual(["100", "10", "9"]);
+    expect(people.rows.map((row) => row.id)).toEqual([1, 2, 3]);
+  });
+
+  it("edits, adds and switches rows off", () => {
+    expect(setCell(people, 2, 1, "Bern").rows[1].cells).toEqual(["Tom", "Bern"]);
+    const added = addRow(people, 1);
+    expect(added.table.rows.map((row) => row.id)).toEqual([1, 4, 2, 3]);
+    const off = switchRows(people, new Set([2]), true);
+    expect(off.rows[1].off).toBe(true);
+    expect(switchRows(off, new Set([2]), false).rows[1]).toEqual(people.rows[1]);
+  });
+
+  it("renames and removes columns", () => {
+    expect(renameColumn(people, 1, "name").columns).toEqual(["Name", "name 2"]);
+    expect(renameColumn(people, 0, " ").columns).toEqual(["Name", "City"]);
+    expect(removeColumn(people, 0)).toMatchObject({ columns: ["City"], rows: [{ cells: ["Oslo"] }, {}, {}] });
+  });
+
+  it("pastes a block of cells and grows where it has to", () => {
+    const result = pasteCells(people, 3, 1, [["Rome", "x"], ["Bonn", "y"]], people.rows, unnamed);
+    expect(result.columns).toEqual(["Name", "City", "Column 3"]);
+    expect(result.rows.slice(2).map((row) => row.cells)).toEqual([["Rae", "Rome", "x"], ["", "Bonn", "y"]]);
+    expect(result.rows[0].cells).toEqual(["Rae", "Oslo", ""]);
+  });
+});

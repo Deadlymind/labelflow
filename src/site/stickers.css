@@ -1,0 +1,29 @@
+.stickers {
+  --size: clamp(80px, min(10.8vw, 18svh), 196px);
+  /* Long words in other languages make the letters smaller, never the page wider. */
+  font-size: min(var(--size), calc((100vw - 2 * var(--gutter)) / (var(--longest) + 0.5)));
+  line-height: 0.8;
+  text-wrap: initial;
+}
+.stickers .sticker {
+  position: relative;
+  padding: 0.05em 0.15em 0.12em;
+  margin-block: 0 0.055em;
+  margin-inline: 0 -0.1em;
+  font-family: var(--narrow);
+  white-space: nowrap;
+}
+.stickers.small {
+  --size: clamp(64px, 8vw, 132px);
+}
+:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .stickers {
+  --size: clamp(48px, 7vw, 120px);
+}
+:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .stickers .sticker {
+  line-height: 1.25;
+  padding-block: 0.02em 0.1em;
+}
+:is([lang="ja"], [lang="zh"], [lang="ko"]) .stickers .sticker {
+  line-height: 1;
+  padding-block: 0.08em 0.14em;
+}

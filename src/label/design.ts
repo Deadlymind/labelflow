@@ -1,0 +1,240 @@
+// A label design: a size and the parts on it, from back to front. Lengths in mm, type in points.
+import type { CodeKind, Level } from "./codes";
+import { levels } from "./codes";
+import { fieldsOf, missingFields, numberField, renameField } from "./fields";
+
+export const fonts = ["plain", "narrow", "serif", "hand", "mono", "stencil"] as const;
+export type FontId = (typeof fonts)[number];
+export type Turn = 0 | 90 | 180 | 270;
+export type Align = "left" | "center" | "right";
+
+type Box = {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Quarter turns of the contents inside the box. */
+  turn?: Turn;
+};
+export type TextPart = Box & {
+  kind: "text";
+  text: string;
+  font: FontId;
+  /** Points. Long texts are set smaller until they fit. */
+  size: number;
+  weight: number;
+  colour: string;
+  align: Align;
+  stand: "top" | "middle" | "bottom";
+  /** Break into lines, or stay on one line. */
+  wrap: boolean;
+};
+export type CodePart = Box & { kind: "code"; code: CodeKind; text: string; colour: string; /** Print the text below the bars. */ readable: boolean; level: Level };
+export type PicturePart = Box & { kind: "picture"; picture: string; fit: "contain" | "cover"; /** A column with file names, for a picture on each label. */ from?: string };
+export type LinePart = Box & { kind: "line"; colour: string; dash: "solid" | "dashed" | "dotted" };
+export type ShapePart = Box & { kind: "box"; fill: string | null; colour: string | null; thick: number; round: number; oval?: boolean };
+export type Part = TextPart | CodePart | PicturePart | LinePart | ShapePart;
+export type PartKind = Part["kind"];
+
+export type Design = {
+  name: string;
+  w: number;
+  h: number;
+  parts: readonly Part[];
+};
+
+export const point = 25.4 / 72;
+
+let count = 0;
+/** A name for a new part that no other part has. */
+export function newId(): string {
+  count += 1;
+  return `${Date.now().toString(36)}${count.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+}
+
+export const partOf = (design: Design, id: string): Part | undefined => design.parts.find((part) => part.id === id);
+
+/** Changes some parts and leaves the others untouched. */
+export const change = (design: Design, ids: ReadonlySet<string> | string, how: (part: Part) => Part): Design => ({
+  ...design,
+  parts: design.parts.map((part) => ((typeof ids === "string" ? part.id === ids : ids.has(part.id)) ? how(part) : part)),
+});
+
+export const remove = (design: Design, ids: ReadonlySet<string>): Design => ({ ...design, parts: design.parts.filter((part) => !ids.has(part.id)) });
+export const add = (design: Design, ...parts: Part[]): Design => ({ ...design, parts: [...design.parts, ...parts] });
+
+/** Copies parts a little to the side, as a new layer on top. */
+export function duplicate(design: Design, ids: ReadonlySet<string>, by = 2): { design: Design; ids: string[] } {
+  const copies = design.parts.filter((part) => ids.has(part.id)).map((part) => ({ ...part, id: newId(), x: part.x + by, y: part.y + by }));
+  return { design: add(design, ...copies), ids: copies.map((part) => part.id) };
+}
+
+/** Moves parts one step towards the front or the back, or all the way. */
+export function restack(design: Design, ids: ReadonlySet<string>, to: "front" | "back" | "forward" | "backward"): Design {
+  const parts = [...design.parts];
+  if (to === "front" || to === "back") {
+    const [moved, rest] = [parts.filter((part) => ids.has(part.id)), parts.filter((part) => !ids.has(part.id))];
+    return { ...design, parts: to === "front" ? [...rest, ...moved] : [...moved, ...rest] };
+  }
+  const step = to === "forward" ? -1 : 1;
+  for (let at = to === "forward" ? parts.length - 2 : 1; at >= 0 && at < parts.length; at += step) {
+    const other = at - step;
+    if (ids.has(parts[at].id) && !ids.has(parts[other].id)) [parts[at], parts[other]] = [parts[other], parts[at]];
+  }
+  return { ...design, parts };
+}
+
+export type Rect = { x: number; y: number; w: number; h: number };
+/** The smallest box around some parts. */
+export function around(parts: readonly Rect[]): Rect {
+  const x = Math.min(...parts.map((part) => part.x));
+  const y = Math.min(...parts.map((part) => part.y));
+  return { x, y, w: Math.max(...parts.map((part) => part.x + part.w)) - x, h: Math.max(...parts.map((part) => part.y + part.h)) - y };
+}
+
+export type Edge = "left" | "centre" | "right" | "top" | "middle" | "bottom";
+/** Lines parts up with each other, or a single one with the label. */
+export function line(design: Design, ids: ReadonlySet<string>, edge: Edge): Design {
+  const chosen = design.parts.filter((part) => ids.has(part.id));
+  if (!chosen.length) return design;
+  const frame = chosen.length > 1 ? around(chosen) : { x: 0, y: 0, w: design.w, h: design.h };
+  return change(design, ids, (part) => {
+    if (edge === "left") return { ...part, x: frame.x };
+    if (edge === "centre") return { ...part, x: frame.x + (frame.w - part.w) / 2 };
+    if (edge === "right") return { ...part, x: frame.x + frame.w - part.w };
+    if (edge === "top") return { ...part, y: frame.y };
+    if (edge === "middle") return { ...part, y: frame.y + (frame.h - part.h) / 2 };
+    return { ...part, y: frame.y + frame.h - part.h };
+  });
+}
+
+/** Fits a design to another label. Everything keeps its proportions, and the design is centred. */
+export function resize(design: Design, w: number, h: number): Design {
+  if (Math.abs(design.w - w) < 0.05 && Math.abs(design.h - h) < 0.05) return { ...design, w, h };
+  const scale = Math.min(w / design.w, h / design.h);
+  const dx = (w - design.w * scale) / 2;
+  const dy = (h - design.h * scale) / 2;
+  const [stretchX, stretchY] = [w / design.w, h / design.h];
+  return {
+    ...design,
+    w,
+    h,
+    parts: design.parts.map((part) => {
+      // Bands and frames that reach the edges follow the edges. The rest keeps its shape.
+      const wide = part.kind !== "code" && part.kind !== "picture" && part.w >= design.w * 0.8;
+      const tall = part.kind !== "code" && part.kind !== "picture" && part.kind !== "text" && part.h >= design.h * 0.8;
+      const box = {
+        x: wide ? part.x * stretchX : part.x * scale + dx,
+        w: wide ? part.w * stretchX : part.w * scale,
+        y: tall ? part.y * stretchY : part.y * scale + dy,
+        h: tall ? part.h * stretchY : part.h * scale,
+      };
+      // A band at an edge of the old label stays at that edge.
+      if (part.kind === "box" && !tall) {
+        if (part.y <= 0.05) box.y = 0;
+        else if (part.y + part.h >= design.h - 0.05) box.y = h - box.h;
+      }
+      if (part.kind === "box" && !wide) {
+        if (part.x <= 0.05) box.x = 0;
+        else if (part.x + part.w >= design.w - 0.05) box.x = w - box.w;
+      }
+      if (part.kind === "text") return { ...part, ...box, size: Math.max(3, Math.round(part.size * scale * 2) / 2) };
+      if (part.kind === "box") return { ...part, ...box, thick: part.thick * scale, round: part.round * scale };
+      if (part.kind === "line") return part.w >= part.h ? { ...part, ...box, h: part.h } : { ...part, ...box, w: part.w };
+      return { ...part, ...box };
+    }),
+  };
+}
+
+/** Swaps left and right, for languages that are written from right to left. */
+export const mirrored = (design: Design): Design => ({
+  ...design,
+  parts: design.parts.map((part) => {
+    const x = design.w - part.x - part.w;
+    if (part.kind !== "text") return { ...part, x };
+    return { ...part, x, align: part.align === "left" ? "right" : part.align === "right" ? "left" : "center" };
+  }),
+});
+
+/** Every text of a design that can hold columns. */
+export const textsOf = (design: Design): string[] => design.parts.flatMap((part) => (part.kind === "text" || part.kind === "code" ? [part.text] : part.kind === "picture" && part.from ? [`{${part.from}}`] : []));
+export const columnsOf = (design: Design): string[] => fieldsOf(textsOf(design).join("\n")).filter((name) => name !== numberField);
+
+const inTexts = (design: Design, how: (text: string) => string): Design => ({
+  ...design,
+  parts: design.parts.map((part) => {
+    if (part.kind === "text" || part.kind === "code") return { ...part, text: how(part.text) };
+    if (part.kind === "picture" && part.from) return { ...part, from: how(`{${part.from}}`).slice(1, -1) };
+    return part;
+  }),
+});
+export const renameIn = (design: Design, from: string, to: string): Design => inTexts(design, (text) => renameField(text, from, to));
+
+const digits = /^[\d\s-]{8,20}$/;
+/**
+ * Points a design at the columns of another table: first by name, then codes to
+ * columns that hold codes, then in order. Returns what went where.
+ */
+export function bind(design: Design, columns: readonly string[], sample: readonly (readonly string[])[]): { design: Design; moved: { from: string; to: string }[] } {
+  const wanted = missingFields(textsOf(design).join("\n"), columns);
+  if (!wanted.length || !columns.length) return { design, moved: [] };
+  const taken = new Set(columnsOf(design).filter((name) => !wanted.includes(name)).map((name) => name.toLocaleLowerCase()));
+  const free = columns.filter((name) => !taken.has(name.toLocaleLowerCase()));
+  const holds = (name: string, test: RegExp) => {
+    const at = columns.indexOf(name);
+    const filled = sample.map((cells) => (cells[at] ?? "").trim()).filter(Boolean);
+    return filled.length > 0 && filled.every((cell) => test.test(cell));
+  };
+  const inCodes = new Set(design.parts.flatMap((part) => (part.kind === "code" ? fieldsOf(part.text) : [])).map((name) => name.toLocaleLowerCase()));
+  const moved: { from: string; to: string }[] = [];
+  const take = (from: string, to: string | undefined) => {
+    if (!to) return;
+    free.splice(free.indexOf(to), 1);
+    moved.push({ from, to });
+  };
+  for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
+  for (const name of wanted.filter((one) => !moved.some(({ from }) => from === one))) take(name, free.find((one) => !holds(one, digits)) ?? free[0]);
+  // All at once, so that no column is renamed twice.
+  const places = new Map(moved.map(({ from }, index) => [from, `\u0001${index}\u0001`]));
+  let next = design;
+  for (const [from, place] of places) next = renameIn(next, from, place);
+  moved.forEach(({ to }, index) => {
+    next = renameIn(next, `\u0001${index}\u0001`, to);
+  });
+  return { design: next, moved };
+}
+
+const number = (value: unknown, low: number, high: number, fallback: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback);
+const oneOf = <T>(value: unknown, list: readonly T[], fallback: T): T => (list.includes(value as T) ? (value as T) : fallback);
+const words = (value: unknown, most: number) => (typeof value === "string" ? value.slice(0, most) : "");
+const ink = (value: unknown, fallback: string) => (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback);
+
+/** Reads a design from a file or from storage. Anything that is not a design comes back as undefined, odd values are put right. */
+export function readDesign(data: unknown): Design | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const source = data as Record<string, unknown>;
+  const [w, h] = [number(source.w, 5, 1200, 0), number(source.h, 5, 1200, 0)];
+  if (!w || !h || !Array.isArray(source.parts)) return undefined;
+  const parts = source.parts.slice(0, 200).flatMap((entry: unknown): Part[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const part = entry as Record<string, unknown>;
+    const box: Box = {
+      id: newId(),
+      x: number(part.x, -1200, 1200, 0),
+      y: number(part.y, -1200, 1200, 0),
+      w: number(part.w, 0.05, 1200, 20),
+      h: number(part.h, 0.05, 1200, 10),
+      turn: oneOf<Turn>(part.turn, [0, 90, 180, 270], 0),
+    };
+    if (part.kind === "text") {
+      return [{ ...box, kind: "text", text: words(part.text, 4000), font: oneOf(part.font, fonts, "plain"), size: number(part.size, 2, 400, 12), weight: number(part.weight, 100, 1000, 400), colour: ink(part.colour, "#1e1808"), align: oneOf<Align>(part.align, ["left", "center", "right"], "left"), stand: oneOf(part.stand, ["top", "middle", "bottom"] as const, "top"), wrap: part.wrap === true }];
+    }
+    if (part.kind === "code") return [{ ...box, kind: "code", code: oneOf<CodeKind>(part.code, ["code128", "ean13", "qr"], "code128"), text: words(part.text, 4000), colour: ink(part.colour, "#1e1808"), readable: part.readable !== false, level: oneOf(part.level, levels, "M") }];
+    if (part.kind === "picture") return [{ ...box, kind: "picture", picture: words(part.picture, 80), fit: oneOf(part.fit, ["contain", "cover"] as const, "contain"), ...(part.from ? { from: words(part.from, 120) } : {}) }];
+    if (part.kind === "line") return [{ ...box, kind: "line", colour: ink(part.colour, "#1e1808"), dash: oneOf(part.dash, ["solid", "dashed", "dotted"] as const, "solid") }];
+    if (part.kind === "box") return [{ ...box, kind: "box", fill: part.fill === null ? null : ink(part.fill, "#ffffff"), colour: part.colour === null ? null : ink(part.colour, "#1e1808"), thick: number(part.thick, 0, 50, 0.3), round: number(part.round, 0, 600, 0), oval: part.oval === true }];
+    return [];
+  });
+  return { name: words(source.name, 80), w, h, parts };
+}

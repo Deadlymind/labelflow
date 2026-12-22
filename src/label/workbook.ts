@@ -1,0 +1,75 @@
+// Reads the bytes of a table file into plain cells. Runs in a worker.
+import { LabelError, type Problem } from "./problem";
+import { decode, most, parseText } from "./table";
+
+export type Worksheet = { name: string; cells: string[][] };
+export type Workbook = { sheets: Worksheet[]; guessed?: string };
+export type Request = { bytes: ArrayBuffer; name: string; language: string };
+export type Answer = { ok: Workbook } | { problem: Problem };
+
+const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
+const isOldExcel = (bytes: Uint8Array) => bytes[0] === 0xd0 && bytes[1] === 0xcf;
+
+export async function readWorkbook({ bytes: buffer, name, language }: Request): Promise<Workbook> {
+  const bytes = new Uint8Array(buffer);
+  if (!bytes.length) throw new LabelError("{name} is empty.", { name });
+  if (!isZip(bytes) && !isOldExcel(bytes)) {
+    // Text, whatever the ending says: some shops export CSV under the name .xls.
+    if (bytes.subarray(0, 4000).includes(0) && !(bytes[0] >= 0xfe)) throw new LabelError("{name} is not a table. CSV, Excel and OpenDocument files work.", { name });
+    const { text, guessed } = decode(bytes, language);
+    return { sheets: [{ name, cells: parseText(text) }], ...(guessed ? { guessed } : {}) };
+  }
+  const xlsx = await import("xlsx");
+  let book: import("xlsx").WorkBook;
+  try {
+    book = xlsx.read(bytes, { type: "array", cellNF: true, sheetRows: most.rows + 60 });
+  } catch (error) {
+    const locked = error instanceof Error && /password|encrypt/i.test(error.message);
+    throw new LabelError(locked ? "{name} is locked with a password. Save a copy without one and open that." : "{name} could not be read. Save it again as .xlsx or .csv and try that.", { name });
+  }
+  const local = localFigures(language);
+  const sheets = book.SheetNames.map((title): Worksheet => {
+    const sheet = book.Sheets[title];
+    const range = sheet["!ref"] ? xlsx.utils.decode_range(sheet["!ref"]) : undefined;
+    if (!range) return { name: title, cells: [] };
+    const cells: string[][] = [];
+    for (let row = range.s.r; row <= range.e.r; row += 1) {
+      const line: string[] = [];
+      for (let column = range.s.c; column <= Math.min(range.e.c, range.s.c + most.columns + 20); column += 1) {
+        const cell: import("xlsx").CellObject | undefined = sheet[xlsx.utils.encode_cell({ r: row, c: column })];
+        line.push(cell ? shown(cell, local, xlsx) : "");
+      }
+      cells.push(line);
+    }
+    return { name: title, cells };
+  });
+  return { sheets };
+}
+
+/** The file stores 1.5 for everybody. A spreadsheet shows it as 1,5 where people write it that way, and so do labels. */
+function localFigures(language: string) {
+  const dates = new Intl.DateTimeFormat(language, { dateStyle: "short", timeZone: "UTC" });
+  const parts = new Intl.NumberFormat(language, { numberingSystem: "latn", useGrouping: true }).formatToParts(1234567.5);
+  const sign = (type: string) => parts.find((part) => part.type === type)?.value;
+  const signs: Record<string, string> = { ",": sign("group") ?? ",", ".": sign("decimal") ?? "." };
+  return {
+    date: (day: { y: number; m: number; d: number }) => dates.format(Date.UTC(day.y, day.m - 1, day.d)),
+    number: (text: string) => (/^[^\d]*(\d{1,3}(,\d{3})+|\d+)(\.\d+)?[^\d]*$/.test(text) ? text.replace(/(?<=\d)[.,](?=\d)/g, (mark) => signs[mark]) : text),
+  };
+}
+
+/** A cell the way people see it in their spreadsheet. */
+function shown(cell: import("xlsx").CellObject, local: ReturnType<typeof localFigures>, xlsx: typeof import("xlsx")): string {
+  if (cell.t === "n" && typeof cell.v === "number") {
+    // Long article numbers would come out as 4.00638E+12, which no scanner understands.
+    if (Number.isSafeInteger(cell.v) && (!cell.w || /E\+?\d/i.test(cell.w) || /^#+$/.test(cell.w))) return String(cell.v);
+    // The short date follows the reader's own country, as it does in the spreadsheet.
+    if (cell.z === "m/d/yy" || cell.z === "m/d/yyyy") {
+      const day = xlsx.SSF.parse_date_code(cell.v);
+      if (day) return local.date(day);
+    }
+    if (cell.w && !xlsx.SSF.is_date(String(cell.z ?? "General"))) return local.number(cell.w.trim());
+  }
+  if (cell.t === "e") return "";
+  return (cell.w ?? (cell.v === undefined ? "" : String(cell.v))).trim();
+}

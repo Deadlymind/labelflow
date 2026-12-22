@@ -1,0 +1,104 @@
+.started {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 48px clamp(40px, 7vw, 120px);
+  padding: clamp(72px, 8vw, 120px) var(--gutter);
+  background: var(--night);
+  color: var(--on-night);
+  overflow: clip;
+}
+.started :focus-visible {
+  outline-color: #f2c36b;
+}
+.started-words {
+  display: grid;
+  justify-items: start;
+  gap: 22px;
+}
+.started-words p {
+  max-width: 44ch;
+  color: var(--on-night-quiet);
+  font-size: 18px;
+}
+.started-words .started-sum {
+  color: var(--on-night);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.started .btn {
+  background: #f2c36b;
+  color: #1e1808;
+}
+.started .btn:hover {
+  background: #ffdc98;
+}
+
+.started-desk {
+  position: relative;
+  max-width: 560px;
+  width: 78%;
+}
+/* The sheet is the liner: where a label is gone, the amber paper shows. */
+.sheet {
+  position: relative;
+  aspect-ratio: 210 / 297;
+  background: #f2c36b;
+}
+.sheet.second {
+  position: absolute;
+  inset: 5% auto auto 12%;
+  width: 100%;
+  rotate: 4deg;
+  background: #d9a544;
+}
+[dir="rtl"] .sheet.second {
+  inset: 5% 12% auto auto;
+  rotate: -4deg;
+}
+.spot {
+  position: absolute;
+  border-radius: 1.6% / 4%;
+  box-shadow: 0 0 0 1px #d9a544;
+}
+.spot-label {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  overflow: hidden;
+  transition:
+    translate 0.22s ease-in,
+    rotate 0.22s ease-in,
+    opacity 0.22s ease-in,
+    visibility 0.22s;
+}
+/* A label that goes is lifted at one corner. */
+.spot-label[data-gone] {
+  translate: 14% -46%;
+  rotate: 9deg;
+  opacity: 0;
+  visibility: hidden;
+}
+button.spot:hover {
+  z-index: 2;
+  box-shadow:
+    0 0 0 1px #d9a544,
+    0 0 0 5px #1e1808;
+}
+button.spot:focus-visible {
+  z-index: 2;
+  outline: 4px solid #1e1808;
+  outline-offset: 0;
+}
+button.spot[aria-pressed="true"] {
+  background: repeating-linear-gradient(-45deg, transparent 0 7px, rgb(30 24 8 / 0.14) 7px 9px);
+}
+@media (max-width: 900px) {
+  .started {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .started-desk {
+    width: 84%;
+  }
+}
