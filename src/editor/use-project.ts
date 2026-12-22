@@ -5,13 +5,13 @@ import { takeOver } from "@/handover";
 import { t } from "@/i18n";
 import { readKey, removeKey, toast, useDraft, useHistory, writeKey } from "@/kit";
 import { bind, type Design, renameIn } from "@/label/design";
-import { packed, type Picture, restorePictures } from "@/label/pictures";
+import { askedFor, packed, type Picture, restorePictures } from "@/label/pictures";
 import { placesOn, type Stock, stocks } from "@/label/stock";
 import { removeColumn, renameColumn, type Table } from "@/label/table";
 import { isTemplate, templateFor, type TemplateId } from "@/label/templates";
 import { usePictures } from "@/ui/label-canvas";
 import { useLocale } from "@/use-locale";
-import { designOf, listingOf, newProject, onStock, own, paperOf, planOf, type Project, readProject, startWith, tableOf, usualPaper } from "./project";
+import { designOf, listingOf, newProject, onStock, own, paperOf, planOf, type Project, readProject, sizeKey, startWith, tableOf, usualPaper } from "./project";
 import { shelves } from "./shelf";
 
 /** What another page sent along: a table from the home page, or a design or a sheet named in the address. */
@@ -44,6 +44,18 @@ function picturesIn({ design, table }: Project): string[] {
     const column = part.from === undefined ? -1 : (table?.columns.indexOf(part.from) ?? -1);
     return column < 0 ? [part.picture] : (table?.rows.map((row) => row.cells[column] ?? "") ?? []);
   });
+}
+
+/** Stores the pictures of this work. Those of the version from another tab stay with them. */
+async function keepPictures(mine: readonly Picture[]): Promise<void> {
+  const [list, ...versions] = await Promise.all([shelves.pictures, shelves.draft, shelves.other].map((key) => readKey<unknown>(key)));
+  const keys = versions.flatMap((version) => {
+    const old = readProject((version as { value?: unknown } | undefined)?.value);
+    return old ? picturesIn(old) : [];
+  });
+  const theirs = Array.isArray(list) ? askedFor(list as Picture[], keys).filter(({ id }) => !mine.some((picture) => picture.id === id)) : [];
+  const all = [...mine, ...theirs];
+  await (all.length ? writeKey(shelves.pictures, all) : removeKey(shelves.pictures));
 }
 
 const actions = (set: (next: (now: Project) => Project, label?: string) => void) => ({
@@ -110,12 +122,14 @@ export function useProject() {
     );
   }, []);
   const came = useRef<"parcel" | "nothing" | undefined>(undefined);
+  const [unpacked, setUnpacked] = useState(false);
   useEffect(() => {
     if (came.current) return;
     const parcel = arrival();
     came.current = parcel ? "parcel" : "nothing";
     reset(parcel ?? newProject("product", usualPaper()));
     if (parcel) setTouched(true);
+    setUnpacked(true);
   }, [reset]);
 
   const bringBack = async ({ project: data, pictures }: Kept): Promise<boolean> => {
@@ -132,11 +146,14 @@ export function useProject() {
     (data) => {
       const old = readProject(data);
       if (!old) return;
+      // Only the first one comes by itself. After that somebody has asked for the version from another tab.
+      const parcel = came.current === "parcel";
+      came.current = "nothing";
       setOpening(true);
       void (async () => {
         const list = await readKey<Picture[]>(shelves.pictures).catch(() => undefined);
         const kept: Kept = { project: data, pictures: Array.isArray(list) ? list : [] };
-        if (came.current === "parcel") {
+        if (parcel) {
           await writeKey(shelves.earlier, kept).then(
             () => setEarlier(true),
             () => undefined,
@@ -147,11 +164,19 @@ export function useProject() {
           reset(old);
           setTouched(true);
         }
-        setOpening(false);
-      })();
+      })().finally(() => setOpening(false));
     },
     2,
   );
+
+  /** True once it is clear what lies on the bench. Until then nothing is drawn, or the sample would flash up before the work of last time. */
+  const [known, setKnown] = useState(false);
+  if (!known && unpacked && draft.ready && !opening) setKnown(true);
+  useEffect(() => {
+    // Some browsers never answer when they are asked for what they keep.
+    const timer = window.setTimeout(() => setKnown(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Pictures are heavy, so they are written only when others come onto the label.
   const loaded = usePictures();
@@ -161,9 +186,17 @@ export function useProject() {
   const settled = draft.ready && !opening && worth && !draft.refused;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the names say when the pictures are others
   useEffect(() => {
-    if (!settled) return;
-    void (pictures.length ? writeKey(shelves.pictures, pictures) : removeKey(shelves.pictures)).catch(() => undefined);
+    if (settled) void keepPictures(pictures).catch(() => undefined);
   }, [settled, names]);
+  const { w, h } = project.stock;
+  useEffect(() => {
+    if (!settled) return;
+    try {
+      localStorage.setItem(sizeKey, JSON.stringify([w, h]));
+    } catch {
+      // Then the next visit starts with the usual size.
+    }
+  }, [settled, w, h]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sample follows the language of the page
   const table = useMemo(() => tableOf(project), [project.table, language]);
@@ -178,6 +211,7 @@ export function useProject() {
     plan,
     doc,
     draft,
+    known,
     act,
     /** The work with its pictures, for a file. */
     whole: (): Kept => ({ project: { ...own(project), query: "" }, pictures }),

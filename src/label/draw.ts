@@ -4,7 +4,7 @@ import { encode, problemOf } from "./codes";
 import { runsOf } from "./codes/qr";
 import { type CodePart, type Design, type Part, point, type Rect, type TextPart } from "./design";
 import { compile, type Filled } from "./fields";
-import { type Face, faceFor, type Measure, readsLeftwards, setText } from "./text";
+import { type Face, faceFor, type Measure, readsLeftwards, setText, shapes } from "./text";
 
 type Lettering = { font: Face; weight: number; colour: string };
 /** Something that can draw: a canvas on the screen, or a page of a PDF. */
@@ -38,8 +38,8 @@ const nothing: Filled = () => "";
 export type Values = { cells: readonly string[]; number: string };
 export const textIn = (ready: Ready, part: Part, { cells, number }: Values): string => (ready.texts.get(part.id) ?? nothing)(cells, number);
 
-/** Text gets no smaller than this. Below it, no printer keeps the letters apart. */
-const smallestType = 4 * point;
+/** Text gets no smaller than this, in points. Below it, no printer keeps the letters apart. */
+const smallestType = 4;
 
 /** The size of the contents of a part, before it is turned. */
 export const inner = (part: Part) => (part.turn === 90 || part.turn === 270 ? { w: part.h, h: part.w } : { w: part.w, h: part.h });
@@ -48,7 +48,10 @@ export function settingOf(part: TextPart, words: string, ruler: Ruler) {
   // Some files write a letter and its accent as two signs. Typefaces know the two better as one.
   const text = words.normalize("NFC");
   const font = faceFor(part.font, text);
-  return { font, ...setText({ text, font, size: part.size * point, wrap: part.wrap, stand: part.stand, ...inner(part) }, ruler(font, part.weight), smallestType) };
+  // A typeface that steps in for another is set as tall as that one.
+  const even = (shapes[part.font].cap / shapes[font].cap) * point;
+  const setting = setText({ text, font, size: part.size * even, wrap: part.wrap, stand: part.stand, ...inner(part) }, ruler(font, part.weight), smallestType * even);
+  return { ...setting, font, /** The size in the typeface that was chosen. */ points: setting.size / even };
 }
 
 /** Where the bars, the digits and the modules of a code go inside its box, and how many modules beside them have to stay empty. */

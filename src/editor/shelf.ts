@@ -1,6 +1,7 @@
 // Things the visitor keeps in this browser beside the current work: designs, sheets and what their printer does.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readKey, writeKey } from "@/kit";
+import { asideOf } from "@/kit/keep";
 import { type Design, readDesign } from "@/label/design";
 import type { Measured } from "@/label/calibrate";
 import type { Picture } from "@/label/pictures";
@@ -11,8 +12,9 @@ export type SavedDesign = { id: string; name: string; design: Design; pictures: 
 
 /** Every place in the storage of the browser that LabelFlow writes to. The privacy page empties them all. */
 export const shelves = {
-  /** The work in progress, and the pictures on it. */
+  /** The work in progress, the version of another tab if there is one, and the pictures on both. */
   draft: "editor",
+  other: asideOf("editor"),
   pictures: "labelflow.pictures",
   /** The work that was open before something else arrived from the home page. */
   earlier: "labelflow.earlier",

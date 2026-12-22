@@ -61,7 +61,9 @@ export async function fontsFor(uses: Iterable<{ font: Face; weight: number; text
     together.set(face, signs);
   }
   for (const [face, signs] of together) loads.push(document.fonts.load(face, [...signs].join("") || "a"));
-  await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 5000))]);
+  // A single file that does not come ends its promise at once, and the others are still on their way.
+  const here = Promise.allSettled(loads).then(() => document.fonts.ready);
+  await Promise.race([here, new Promise((resolve) => setTimeout(resolve, 5000))]);
 }
 
 /** Returns the width of a text at size 1. */

@@ -9,6 +9,7 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: pan-y;
+  container-type: size;
 }
 .stage[data-hold] {
   touch-action: none;
@@ -26,8 +27,27 @@
 }
 /* On the label, left is left in every language. */
 .stage-strip {
+  /* The roll above and below the label, the gap to the next one, and what stays free at the sides and in the height. */
+  --pad: 24px;
+  --gap: 28px;
+  --mark: 14px;
+  --side: min(150px, 10cqw);
+  --air: 104px;
+  /* Pixels for each millimetre. stage.tsx works out the same as soon as it runs, and then says it in figures. */
+  --fit: max(0.4px, min((100cqw - 2 * var(--side)) / var(--label-w), (100cqh - var(--air)) / var(--label-h), 15px));
   position: relative;
+  width: calc(var(--label-w) * var(--fit));
+  height: calc(var(--label-h) * var(--fit));
   direction: ltr;
+}
+@container (width < 620px) {
+  .stage-strip {
+    --pad: 13px;
+    --gap: 16px;
+    --mark: 8px;
+    --side: 26px;
+    --air: 48px;
+  }
 }
 .stage-strip::before,
 .stage-strip::after {
@@ -48,11 +68,14 @@
 .stage-unit {
   position: absolute;
   top: 0;
+  left: calc(var(--at) * (100% + var(--gap)));
+  width: 100%;
   height: 100%;
 }
 .stage-label {
   position: relative;
   height: 100%;
+  border-radius: calc(1.5 * var(--fit));
   background: var(--label);
 }
 .stage-label canvas {
@@ -69,7 +92,8 @@
 .stage-mark {
   position: absolute;
   bottom: calc(-1 * var(--pad));
-  width: 14px;
+  inset-inline-start: calc(100% + (var(--gap) - var(--mark)) / 2);
+  width: var(--mark);
   height: calc(var(--pad) + 14px);
   background: #1e1808;
 }

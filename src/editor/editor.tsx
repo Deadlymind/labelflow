@@ -50,7 +50,7 @@ import "./source.css";
 
 export function Editor() {
   const language = useLocale();
-  const { project, plan, doc, draft, act, whole, bringBack, startOver, earlier, openEarlier } = useProject();
+  const { project, plan, doc, draft, known, act, whole, bringBack, startOver, earlier, openEarlier } = useProject();
   const { table, shown, jobs, sheets } = plan;
   const { stock, numbering } = project;
 
@@ -177,7 +177,8 @@ export function Editor() {
       <div
         className="bench"
         data-tab={tab}
-        style={{ "--table": `${tall}px`, "--shape": stock.h / stock.w } as React.CSSProperties}
+        data-waiting={known ? undefined : ""}
+        style={{ "--table": `${tall}px`, ...(known && { "--label-w": stock.w, "--label-h": stock.h }) } as React.CSSProperties}
         onKeyDown={(event) => {
           if (event.key.startsWith("Arrow") && event.target instanceof HTMLInputElement && /^(radio|range)$/.test(event.target.type)) event.stopPropagation();
         }}
@@ -229,6 +230,7 @@ export function Editor() {
                 labels={front.labels}
                 index={place.rank}
                 round={stock.round}
+                waiting={!known}
                 zoom={zoom.label}
                 onZoom={(by) => setZoom((old) => ({ ...old, label: Math.min(8, Math.max(1, old.label * by)) }))}
                 onScale={setScale}

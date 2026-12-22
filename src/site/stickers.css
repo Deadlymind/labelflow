@@ -27,8 +27,9 @@
   line-height: 1.25;
   padding-block: 0.02em 0.1em;
 }
+/* Accents stand on accents, and a dot hangs below. */
 [lang="vi"] .stickers .sticker {
-  padding-block: 0.14em 0.16em;
+  padding-block: 0.18em 0.15em;
 }
 /* These signs fill the whole height of a line, so the same size looks a third larger. */
 :is([lang="ja"], [lang="zh"], [lang="ko"]) .stickers {

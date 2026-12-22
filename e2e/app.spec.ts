@@ -90,6 +90,14 @@ test("works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   const number = page.getByRole("textbox", { name: "Number of the label" });
   await expect(number).toHaveValue("3");
+  // The list of keys names all of them, also those that need a chosen part first.
+  await page.keyboard.press("?");
+  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(keys.getByRole("heading", { name: "With a part chosen" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await shoot(page, "app-shortcuts");
+  await page.keyboard.press("Escape");
+  await expect(keys).toBeHidden();
   await cell(page, "Name", 3).focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Bo Tan");
@@ -146,4 +154,14 @@ test("takes along what was typed on the home page", async ({ page }) => {
   await expect(cell(page, "Name", 2)).toHaveValue("Wendy Oakes");
   await bar(page, "Undo").click();
   await expect(cell(page, "Name", 2)).toHaveValue("Julian Park");
+
+  // Somebody who picks a sheet from the list keeps the names as well.
+  await page.goto("/");
+  await settle(page, 1500);
+  await page.getByRole("textbox", { name: "Name in row 2" }).fill("Ida Quill");
+  await page.locator('a[href="/editor/?sheet=roll-100x150"]').click();
+  await page.waitForURL("**/editor/");
+  await settle(page, 700);
+  await expect(cell(page, "Name", 2)).toHaveValue("Ida Quill");
+  await expect(page.locator(".leaf-size")).toContainText("100 × 150");
 });

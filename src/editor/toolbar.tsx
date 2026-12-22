@@ -32,8 +32,9 @@ export function Toolbar({ title, name, onName, doc, draft, worth, tab, onTab, ch
           <Redo2 className="flip" size={21} aria-hidden="true" />
         </button>
       </div>
-      <p className="bar-kept" role="status">
-        {draft.refused ? "Not kept in this browser" : draft.savedAt && worth ? "Kept on this device" : ""}
+      {/* Only the bad news is read out. The rest changes with every word that is typed. */}
+      <p className="bar-kept" role={draft.refused ? "alert" : undefined}>
+        {draft.refused ? "Not kept in this browser" : draft.pending ? "Saving…" : draft.savedAt && worth ? "Kept on this device" : ""}
       </p>
       <fieldset className="views">
         <legend className="unseen">What the middle shows</legend>

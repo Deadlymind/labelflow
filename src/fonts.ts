@@ -16,17 +16,23 @@ const handToo = Dancing_Script({ variable: "--font-hand-too", display: "swap", p
 
 export const fontClasses = [plain, narrow, serif, hand, mono, stencil, narrowToo, handToo].map((font) => font.variable).join(" ");
 
+/**
+ * A typeface by its own name. next/font puts a typeface of the device behind it, for the page while it loads. Labels must
+ * not name that one: a device that lacks it reports that loading has failed, before the real letters have arrived.
+ */
+const own = ({ style }: { style: { fontFamily: string } }) => style.fontFamily.split(",")[0];
+
 /** Font stacks for the canvas. "Loadout Script" covers Arabic, Hindi and Bengali. */
 export const families: Record<Face, string> = {
-  plain: `${plain.style.fontFamily}, "Loadout Script", system-ui, sans-serif`,
-  narrow: `${narrow.style.fontFamily}, "Loadout Script", system-ui, sans-serif`,
-  serif: `${serif.style.fontFamily}, "Loadout Script", Georgia, serif`,
-  hand: `${hand.style.fontFamily}, "Loadout Script", cursive`,
-  mono: `${mono.style.fontFamily}, "Loadout Script", ui-monospace, monospace`,
-  stencil: `${stencil.style.fontFamily}, "Loadout Script", system-ui, sans-serif`,
+  plain: `${own(plain)}, "Loadout Script", system-ui, sans-serif`,
+  narrow: `${own(narrow)}, "Loadout Script", system-ui, sans-serif`,
+  serif: `${own(serif)}, "Loadout Script", Georgia, serif`,
+  hand: `${own(hand)}, "Loadout Script", cursive`,
+  mono: `${own(mono)}, "Loadout Script", ui-monospace, monospace`,
+  stencil: `${own(stencil)}, "Loadout Script", system-ui, sans-serif`,
   plainToo: '"Loadout Script", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  narrowToo: `${narrowToo.style.fontFamily}, "Loadout Script", "Arial Narrow", "Roboto Condensed", sans-serif`,
-  handToo: `${handToo.style.fontFamily}, "Loadout Script", cursive`,
+  narrowToo: `${own(narrowToo)}, "Loadout Script", "Arial Narrow", "Roboto Condensed", sans-serif`,
+  handToo: `${own(handToo)}, "Loadout Script", cursive`,
 };
 
 /** Names of the faces as people know them, and the weights they come in. */

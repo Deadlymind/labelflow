@@ -78,6 +78,12 @@ function Shelves() {
             <dt>Work in progress</dt>
             <dd translate="no">{held ? work(held.work) : "…"}</dd>
           </div>
+          {held?.other && (
+            <div>
+              <dt>Work from another tab</dt>
+              <dd translate="no">{work(held.other)}</dd>
+            </div>
+          )}
           {held?.earlier && (
             <div>
               <dt>Earlier work</dt>

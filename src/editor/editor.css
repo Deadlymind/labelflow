@@ -1,3 +1,13 @@
+/* The size of the label in mm. A few lines in the page set it before the first picture, see first-look.ts. */
+:root {
+  --label-w: 99.1;
+  --label-h: 57;
+}
+/* Somebody comes back, or brings something along. Until that is unpacked, the sample must not look as if it had taken its place. */
+[data-coming] .bench[data-waiting] :is(.pdf-name, .leaf-bar, .inspector > *, .source-bar > *, .grid) {
+  visibility: hidden;
+}
+
 /* The bench: the black case of the printer around the roll, the table that feeds it below. */
 .desk {
   height: calc(100dvh - 68px);
@@ -544,7 +554,7 @@
   .bench {
     --bottom: calc(66px + env(safe-area-inset-bottom));
     /* As tall as this label needs it, and what is left goes to the fields below. */
-    --needed: calc((100vw - 52px) * var(--shape, 0.5) + 50px);
+    --needed: calc((100vw - 52px) * var(--label-h) / var(--label-w) + 50px);
     grid-template: "bar" 50px "stage" clamp(170px, var(--needed), min(33dvh, 460px)) "leaf" 54px "rail" auto "side" minmax(0, 1fr) "tabs" var(--bottom) / minmax(0, 1fr);
   }
   .bench[data-tab="table"] {
@@ -697,8 +707,8 @@
 }
 @media (max-width: 860px) {
   /* Messages come up above the tabs and the red button. */
-  :root:has(.bench) .k-toasts {
-    bottom: calc(74px + env(safe-area-inset-bottom));
+  :root:has(.bench) {
+    --k-toast-bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 480px), (min-width: 861px) and (max-width: 1080px) {

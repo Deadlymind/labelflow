@@ -1,7 +1,7 @@
 "use client";
 // Everything the editor can do from the keyboard and from the list of commands.
 import { rtl } from "@/i18n";
-import { type History, useCommands } from "@/kit";
+import { type Command, type History, useCommands } from "@/kit";
 import { remove, restack } from "@/label/design";
 import type { Popup, Tab } from "./bench";
 import type { Plan, Project } from "./project";
@@ -33,12 +33,20 @@ const steps = [
   ["up", 0, -1],
   ["down", 0, 1],
 ] as const;
+const chosen = "With a part chosen";
 
 export function useKeys({ view, able, plan, act, doc, parts, some, go, leaf, open, onOpen, onDownload, onSaveWork, onEarlier }: Wish): void {
   const { selection } = parts;
   const sheet = view === "sheet";
   const filled = plan.design.parts.length > 0;
   const [on, back] = rtl() ? (["left", "right"] as const) : (["right", "left"] as const);
+  const forParts: Command[] = [
+    { id: "duplicate", title: "Duplicate", group: chosen, keys: "mod+d", whileWriting: false, run: parts.copy },
+    { id: "delete", title: "Delete", group: chosen, keys: ["delete", "backspace"], run: () => act.design((now) => remove(now, selection)) },
+    { id: "front", title: "Bring to the front", group: chosen, keys: "mod+]", run: () => act.design((now) => restack(now, selection, "front")) },
+    { id: "back", title: "Send to the back", group: chosen, keys: "mod+[", run: () => act.design((now) => restack(now, selection, "back")) },
+    { id: "deselect", title: "Choose nothing", group: chosen, keys: "escape", run: parts.deselect, onlyKeys: true },
+  ];
   useCommands([
     { id: "export", title: "Download PDF", group: "File", keys: "mod+s", run: () => onDownload(), when: able, also: "print export" },
     { id: "export-sheet", title: "Download this sheet", group: "File", run: () => onDownload(true), when: able && plan.sheets > 1 },
@@ -49,14 +57,13 @@ export function useKeys({ view, able, plan, act, doc, parts, some, go, leaf, ope
     { id: "undo", title: "Undo", group: "Edit", keys: "mod+z", run: doc.undo, when: doc.canUndo },
     { id: "redo", title: "Redo", group: "Edit", keys: ["mod+shift+z", "mod+y"], run: doc.redo, when: doc.canRedo },
     { id: "all", title: "Choose every part", group: "Edit", keys: "mod+a", whileWriting: false, run: () => parts.select(new Set(plan.design.parts.map((part) => part.id))), when: !sheet && filled },
-    { id: "duplicate", title: "Duplicate", group: "Edit", keys: "mod+d", whileWriting: false, run: parts.copy, when: some },
-    { id: "delete", title: "Delete", group: "Edit", keys: ["delete", "backspace"], run: () => act.design((now) => remove(now, selection)), when: some },
-    { id: "front", title: "Bring to the front", group: "Edit", keys: "mod+]", run: () => act.design((now) => restack(now, selection, "front")), when: some },
-    { id: "back", title: "Send to the back", group: "Edit", keys: "mod+[", run: () => act.design((now) => restack(now, selection, "back")), when: some },
-    { id: "deselect", title: "Choose nothing", keys: "escape", run: parts.deselect, when: some, onlyKeys: true },
+    // The list of keys shows these all the time. Otherwise nobody would find out that they exist.
+    ...forParts.map((command) => (some ? command : { ...command, id: `${command.id}-key`, run: undefined })),
+    { id: "nudge", title: "Move the part", group: chosen, keys: "← → ↑ ↓" },
+    { id: "nudge-far", title: "Move the part further", group: chosen, keys: "shift+← → ↑ ↓" },
     ...steps.flatMap(([key, x, y]) => [
-      { id: `nudge-${key}`, title: "Move the part", keys: key, run: () => parts.nudge(x * 0.5, y * 0.5), when: some, onlyKeys: true },
-      { id: `nudge-far-${key}`, title: "Move the part further", keys: `shift+${key}`, run: () => parts.nudge(x * 5, y * 5), when: some, onlyKeys: true },
+      { id: `nudge-${key}`, title: "", keys: key, run: () => parts.nudge(x * 0.5, y * 0.5), when: some, onlyKeys: true },
+      { id: `nudge-far-${key}`, title: "", keys: `shift+${key}`, run: () => parts.nudge(x * 5, y * 5), when: some, onlyKeys: true },
     ]),
     { id: "next", title: sheet ? "Next sheet" : "Next label", group: "View", keys: on, run: () => leaf(1), when: !some },
     { id: "previous", title: sheet ? "Previous sheet" : "Previous label", group: "View", keys: back, run: () => leaf(-1), when: !some },

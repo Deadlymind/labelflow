@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { bar, cell, downloaded, drag, onLabel, openEditor, position, readPdf, side, sticksOut, tool, view } from "./bench";
+import { bar, cell, csv, downloaded, drag, files, lettering, onLabel, openEditor, position, proportion, readPdf, side, sticksOut, tool, view } from "./bench";
 import { png } from "./samples";
 import { settle, shoot, sizes, watch } from "./site";
 
@@ -10,8 +10,6 @@ const serious = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes.slice(0, 4).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
 };
-const csv = (name: string, text: string) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
-const files = (page: Page) => page.locator('input[type="file"]').first();
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(sizes.desktop);
@@ -477,7 +475,8 @@ test("writes Cyrillic in the letters that most readers know, on the page and in 
   // Sofia Sans has Bulgarian letters too, and takes them unless it is asked not to. They are wider, which tells the two apart.
   await openEditor(page, "/editor/?lang=uk");
   const [here, russian, bulgarian] = await page.evaluate(async () => {
-    await document.fonts.load(`900 100px ${getComputedStyle(document.body).getPropertyValue("--narrow")}`, "Дмитрий");
+    // Only the first name of the list. The one behind it stands for Arial, and where that is missing nothing would come.
+    await document.fonts.load(`900 100px ${getComputedStyle(document.body).getPropertyValue("--narrow").split(",")[0]}`, "Дмитрий");
     const width = (lang: string, more = "") => {
       const name = document.createElement("span");
       Object.assign(name, { lang, textContent: "Дмитрий" });
@@ -499,19 +498,24 @@ test("writes Cyrillic in the letters that most readers know, on the page and in 
   await page.waitForTimeout(500);
   await shoot(page, "app-editor-cyrillic");
   const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
-  const shapes = [...readPdf(bytes).contents.join("\n").matchAll(/q ([\d.]+) 0 0 -([\d.]+) [-\d.]+ [-\d.]+ cm \/T\d+ Do/g)].map(([, w, h]) => Number(w) / Number(h));
-  const [common, other] = await page.evaluate(() =>
-    ["ru", "bg"].map((lang) => {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) return 0;
-      Object.assign(context, { lang });
-      context.font = `900 100px ${getComputedStyle(document.body).getPropertyValue("--narrow")}`;
-      const box = context.measureText("Дмитрий");
-      return (box.actualBoundingBoxLeft + box.actualBoundingBoxRight) / (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent);
-    }),
-  );
-  expect(other).toBeGreaterThan(common + 0.2);
+  const shapes = lettering(readPdf(bytes));
+  const common = await proportion(page, "Дмитрий", "ru");
+  expect(await proportion(page, "Дмитрий", "bg")).toBeGreaterThan(common + 0.2);
   expect(shapes.some((shape) => Math.abs(shape - common) < 0.06), `${common} among ${shapes}`).toBe(true);
+});
+
+test("waits for letters that are still on their way", async ({ page }) => {
+  await openEditor(page);
+  await page.route("**/*.woff2", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  // The only name in Cyrillic is on the second sheet, so nothing on the screen has asked for its letters yet.
+  await files(page).setInputFiles(csv("Guests.csv", `Name\n${Array.from({ length: 12 }, (_, index) => `Guest ${index + 1}\n`).join("")}Дмитрий\n`));
+  await expect(cell(page, "Name", 1)).toHaveValue("Guest 1");
+  const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  const [shapes, wanted] = [lettering(readPdf(bytes)), await proportion(page, "Дмитрий", "ru")];
+  expect(shapes.some((shape) => Math.abs(shape - wanted) < 0.06), `${wanted} among ${shapes}`).toBe(true);
 });
 
 test("is accessible with a part chosen, on the sheet and in the dark", async ({ page }) => {

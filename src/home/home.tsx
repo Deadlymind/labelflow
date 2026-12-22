@@ -15,7 +15,7 @@ export function Home() {
       <Objects work={work} />
       <Scan />
       <Started work={work} />
-      <Sizes />
+      <Sizes work={work} />
     </>
   );
 }

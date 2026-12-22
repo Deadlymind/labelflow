@@ -117,6 +117,12 @@ export async function restorePictures(pictures: readonly Picture[]): Promise<voi
   if (any) changed();
 }
 
+/** Those of the pictures that a design asks for, by their own name or by the name of the file. */
+export function askedFor(pictures: readonly Picture[], keys: readonly string[]): Picture[] {
+  const [ids, names] = [new Set(keys), new Set(keys.map(plainName))];
+  return pictures.filter(({ id, name }) => ids.has(id) || names.has(plainName(name)));
+}
+
 /** Only what goes into storage: the bitmap stays behind. */
 export const packed = (keys: Iterable<string>): Picture[] => {
   const found = new Map<string, Picture>();

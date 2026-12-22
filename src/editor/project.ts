@@ -34,11 +34,14 @@ export type Project = {
 
 type Paper = "a4" | "letter";
 /** Most of the world prints on A4. North America and a few others do not. */
+export const letterRegions: readonly string[] = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "PR", "GT", "CR", "PA", "DO", "SV", "NI"];
 export function usualPaper(): Paper {
   if (typeof navigator === "undefined") return "a4";
-  const region = /-([A-Z]{2})\b/.exec(navigator.language)?.[1] ?? "";
-  return ["US", "CA", "MX", "PH", "CL", "CO", "VE", "PR", "GT", "CR", "PA", "DO", "SV", "NI"].includes(region) ? "letter" : "a4";
+  return letterRegions.includes(/-([A-Z]{2})\b/.exec(navigator.language)?.[1] ?? "") ? "letter" : "a4";
 }
+
+/** Where the size of the label in work waits for the next visit, when it has to be known at once. */
+export const sizeKey = "labelflow.size";
 
 export function newProject(design: TemplateId = "product", paper: Paper = "a4"): Project {
   return {

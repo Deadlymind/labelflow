@@ -29,7 +29,7 @@ import { plural, t } from "@/i18n";
 import { ruler } from "@/label/canvas";
 import { type CodeKind, codeNames, encode, type Level, levels, problemOf, survives } from "@/label/codes";
 import { mend } from "@/label/codes/ean13";
-import { change, type CodePart, type Design, type Edge, fonts, type LinePart, line, type Part, type PicturePart, point, restack, type ShapePart, spread, type TextPart, type Turn } from "@/label/design";
+import { change, type CodePart, type Design, type Edge, fonts, type LinePart, line, type Part, type PicturePart, restack, type ShapePart, spread, type TextPart, type Turn } from "@/label/design";
 import { settingOf, textIn } from "@/label/draw";
 import { fieldsOf } from "@/label/fields";
 import { hasPicture, pictureOf } from "@/label/pictures";
@@ -113,7 +113,7 @@ function TextCard({ part }: { part: TextPart }) {
         </fieldset>
         <SliderField label="Type size" value={part.size} min={3} max={240} onChange={(size) => edit({ size })} />
         <SliderField label="Boldness" value={part.weight} min={light} max={heavy} step={50} onChange={(weight) => edit({ weight })} />
-        {setting?.shrunk && !setting.spills && <p className="hint" translate="no">{t("This one is set at {size} pt, so that it fits.", { size: figure(setting.size / point) })}</p>}
+        {setting?.shrunk && !setting.spills && <p className="hint" translate="no">{t("This one is set at {size} pt, so that it fits.", { size: figure(setting.points) })}</p>}
         <div className="pair">
           <Choice
             legend="Text runs"

@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { placesOn, stockOf, stocks } from "@/label/stock";
 import { measure } from "@/ui/words";
 import { useLocale } from "@/use-locale";
+import { takeAlong, type Work } from "./work";
 import "./sizes.css";
 
 // Everything that lies next to a list at its real size, large ones first.
@@ -15,7 +16,7 @@ const groups = [
 ];
 
 /** The built-in sizes, stacked on top of each other as if on one pile. */
-export function Sizes() {
+export function Sizes({ work }: { work: Work }) {
   useLocale();
   const [chosen, setChosen] = useState("a4-21");
   const top = stockOf(chosen);
@@ -39,7 +40,7 @@ export function Sizes() {
             <ul>
               {list.map((stock) => (
                 <li key={stock.id}>
-                  <a href={`/editor/?sheet=${stock.id}`} data-on={stock.id === chosen ? "" : undefined} onPointerEnter={() => setChosen(stock.id)} onFocus={() => setChosen(stock.id)}>
+                  <a href={`/editor/?sheet=${stock.id}`} data-on={stock.id === chosen ? "" : undefined} onPointerEnter={() => setChosen(stock.id)} onFocus={() => setChosen(stock.id)} onClick={() => takeAlong(work, { template: "product", stock: stock.id })}>
                     <span translate="no">{measure(stock.w, stock.h)}</span>
                     {stock.kind === "sheet" && <small translate="no">{t("{count} on a sheet", { count: placesOn(stock) })}</small>}
                   </a>
@@ -48,7 +49,8 @@ export function Sizes() {
             </ul>
           </section>
         ))}
-        <a className="btn" href="/editor/">
+        {/* Without a change there is nothing to take along, and the editor opens with the work of last time. */}
+        <a className="btn" href="/editor/" onClick={() => work.changed && takeAlong(work, { template: "product" })}>
           Open the editor
         </a>
       </div>

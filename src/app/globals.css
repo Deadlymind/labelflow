@@ -82,7 +82,7 @@
   font-size-adjust: cap-height 0.655 !important;
 }
 /* Accents stand on accents. */
-:root[lang="vi"] :is(h1, h2, h3) {
+:root[lang="vi"] :is(h1, h2, h3):not(.stickers) {
   line-height: 1.08;
 }
 /*

@@ -21,6 +21,8 @@ type Props = {
   /** Counts up when the roll moves on. */
   index: number;
   round: number;
+  /** It is not clear yet what lies on the bench, so the label stays empty. */
+  waiting: boolean;
   /** 1 fills the stage. */
   zoom: number;
   onZoom: (by: number) => void;
@@ -57,7 +59,7 @@ function handlesOf(part: Part, scale: number): Handle[] {
 }
 const keepsShape = (part: Part, handle: Handle) => (part.kind === "code" && part.code === "qr") || (part.kind === "picture" && handle.length === 2) || (part.kind === "box" && part.oval === true && Math.abs(part.w - part.h) < 0.05);
 
-export function Stage({ ready, labels, index, round, zoom, onZoom, onScale, leftwards, selection, marked, dimmed, onSelect, onLive, onChange, onLeaf, onWrite, hold }: Props) {
+export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onScale, leftwards, selection, marked, dimmed, onSelect, onLive, onChange, onLeaf, onWrite, hold }: Props) {
   const { design } = ready;
   const { w, h } = design;
   const box = useRef<HTMLDivElement>(null);
@@ -65,13 +67,13 @@ export function Stage({ ready, labels, index, round, zoom, onZoom, onScale, left
   const strip = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(box);
 
+  // The same numbers as in stage.css, which gives the label its place until this has run.
   const small = width < 620;
   const pad = small ? 13 : 24;
   const side = small ? 26 : Math.min(150, width * 0.1);
-  const fit = width ? Math.max(0.4, Math.min((width - 2 * side) / w, (height - 2 * pad - (small ? 22 : 56)) / h, 15)) : 0;
+  const fit = width && !waiting ? Math.max(0.4, Math.min((width - 2 * side) / w, (height - 2 * pad - (small ? 22 : 56)) / h, 15)) : 0;
   const scale = fit * zoom;
-  const gap = small ? 16 : 28;
-  const pitch = w * scale + gap;
+  const pitch = w * scale + (small ? 16 : 28);
   const way = rtl() ? -1 : 1;
   useEffect(() => onScale(scale), [onScale, scale]);
 
@@ -259,7 +261,7 @@ export function Stage({ ready, labels, index, round, zoom, onZoom, onScale, left
       data-zoomed={zoom > 1.001 ? "" : undefined}
       // Zoomed in, the arrow keys scroll the label once it has the focus.
       tabIndex={zoom > 1.001 ? 0 : undefined}
-      style={{ "--pad": `${pad}px`, cursor: hover ? "move" : undefined } as React.CSSProperties}
+      style={{ cursor: hover ? "move" : undefined }}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -270,13 +272,13 @@ export function Stage({ ready, labels, index, round, zoom, onZoom, onScale, left
       }}
     >
       <div className="stage-room" style={{ minWidth: w * scale + 2 * side * Math.min(1, zoom), minHeight: h * scale + 2 * pad + 12 }}>
-        <div ref={strip} className="stage-strip" style={{ width: w * scale || "min(70%, 660px)", height: h * scale || "56%" }}>
+        <div ref={strip} className="stage-strip" style={scale ? { width: w * scale, height: h * scale } : undefined}>
           {labels.map(({ offset, key, shown }) => (
-            <div key={key} className="stage-unit" style={{ left: offset * way * pitch, width: "100%" }}>
-              <div ref={offset ? undefined : label} className="stage-label" data-now={offset ? undefined : ""} data-dimmed={!offset && dimmed ? "" : undefined} style={{ borderRadius: Math.min(round, 6) * scale }}>
+            <div key={key} className="stage-unit" style={{ "--at": offset * way } as React.CSSProperties}>
+              <div ref={offset ? undefined : label} className="stage-label" data-now={offset ? undefined : ""} data-dimmed={!offset && dimmed ? "" : undefined} style={scale ? { borderRadius: Math.min(round, 6) * scale } : undefined}>
                 <LabelCanvas ready={ready} cells={shown.cells} number={shown.number} scale={scale} leftwards={leftwards} />
               </div>
-              <i className="stage-mark" style={{ insetInlineStart: `calc(100% + ${gap / 2 - (small ? 4 : 7)}px)` }} />
+              <i className="stage-mark" />
             </div>
           ))}
           <div className="stage-hands" aria-hidden="true">

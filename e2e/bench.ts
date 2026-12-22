@@ -57,6 +57,26 @@ export function readPdf(bytes: Buffer): Pdf {
     bytes,
   };
 }
+/** How wide each picture of letters in a PDF is for its height. */
+export const lettering = ({ contents }: Pdf): number[] => [...contents.join("\n").matchAll(/q ([\d.]+) 0 0 -([\d.]+) [-\d.]+ [-\d.]+ cm \/T\d+ Do/g)].map(([, w, h]) => Number(w) / Number(h));
+/** The same for a name in the heavy narrow letters of the labels, as they are drawn for readers of this language. */
+export const proportion = (page: Page, name: string, lang: string): Promise<number> =>
+  page.evaluate(
+    async ([text, language]) => {
+      const family = getComputedStyle(document.body).getPropertyValue("--narrow").split(",")[0];
+      await document.fonts.load(`900 100px ${family}`, text);
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return 0;
+      Object.assign(context, { lang: language });
+      context.font = `900 100px ${family}`;
+      const box = context.measureText(text);
+      return (box.actualBoundingBoxLeft + box.actualBoundingBoxRight) / (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent);
+    },
+    [name, lang],
+  );
+export const csv = (name: string, text: string) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+export const files = (page: Page): Locator => page.locator('input[type="file"]').first();
+
 /** Presses something and reads the file that comes out. */
 export async function downloaded(page: Page, press: () => Promise<unknown>): Promise<{ name: string; bytes: Buffer }> {
   const [file] = await Promise.all([page.waitForEvent("download"), press()]);

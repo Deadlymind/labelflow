@@ -12,11 +12,11 @@ export type Handover = {
   stock?: string;
   used?: number[];
 };
-const key = "labelflow.handover";
+export const parcelKey = "labelflow.handover";
 
 export function handOver(what: Handover): void {
   try {
-    sessionStorage.setItem(key, JSON.stringify(what));
+    sessionStorage.setItem(parcelKey, JSON.stringify(what));
   } catch {
     // Without storage the editor opens with its own sample.
   }
@@ -25,7 +25,7 @@ export function handOver(what: Handover): void {
 /** Throws the parcel away unopened. */
 export function forgetHandover(): void {
   try {
-    sessionStorage.removeItem(key);
+    sessionStorage.removeItem(parcelKey);
   } catch {
     // Without storage there is no parcel.
   }
@@ -36,9 +36,9 @@ const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(St
 /** Takes the parcel out of the storage, once. */
 export function takeOver(): Handover | undefined {
   try {
-    const text = sessionStorage.getItem(key);
+    const text = sessionStorage.getItem(parcelKey);
     if (!text) return undefined;
-    sessionStorage.removeItem(key);
+    sessionStorage.removeItem(parcelKey);
     const data = JSON.parse(text) as Record<string, unknown>;
     const table = data.table as { name?: unknown; columns?: unknown; rows?: unknown } | undefined;
     return {
