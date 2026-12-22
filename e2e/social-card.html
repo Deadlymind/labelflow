@@ -63,27 +63,61 @@
     height: 58px;
     border-radius: 13px;
   }
-  /* These sizes are the largest. The words shrink from there until they fit, see below. */
+  /* Two lines, as large as the words of each language allow. The label is 1030 pixels wide inside. */
   .sc-text {
     display: grid;
-    align-content: safe center;
+    align-content: center;
     height: 268px;
-    font: 900 118px/1 var(--narrow);
+    font: 900 var(--large, 118px)/1 var(--narrow);
     letter-spacing: -0.005em;
     text-wrap: balance;
   }
+  [lang="pt"] .sc {
+    --large: 113px;
+  }
+  :is([lang="fr"], [lang="id"]) .sc {
+    --large: 108px;
+  }
+  [lang="de"] .sc {
+    --large: 103px;
+  }
+  [lang="uk"] .sc {
+    --large: 101px;
+  }
+  [lang="ru"] .sc {
+    --large: 95px;
+  }
+  [lang="ar"] .sc {
+    --large: 68px;
+  }
+  [lang="ur"] .sc {
+    --large: 80px;
+  }
+  :is([lang="hi"], [lang="bn"]) .sc {
+    --large: 98px;
+  }
+  [lang="ja"] .sc {
+    --large: 102px;
+  }
+  :is([lang="zh"], [lang="ko"], [lang="vi"]) .sc {
+    --large: 112px;
+  }
   :is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .sc-text {
-    font-size: 98px;
     line-height: 1.35;
     letter-spacing: 0;
   }
-  :is([lang="ja"], [lang="zh"], [lang="ko"]) .sc-text {
-    font-size: 112px;
+  :is([lang="ja"], [lang="zh"], [lang="ko"], [lang="vi"]) .sc-text {
     line-height: 1.16;
   }
-  [lang="vi"] .sc-text {
-    font-size: 112px;
-    line-height: 1.12;
+  /* Lines end between words in Japanese and Korean, and Chinese fills the first line, or words would be torn apart. */
+  [lang="ja"] .sc-text {
+    word-break: auto-phrase;
+  }
+  [lang="ko"] .sc-text {
+    word-break: keep-all;
+  }
+  [lang="zh"] .sc-text {
+    text-wrap: wrap;
   }
   .sc-code {
     display: flex;
@@ -110,18 +144,7 @@
     <div class="sc-before"></div>
     <div class="sc-label">
       <div class="sc-name">
-        <img
-          src="/icon.svg"
-          alt=""
-          onload="
-            const text = this.closest('.sc').querySelector('[data-fit]');
-            const { font, fontSize } = getComputedStyle(text);
-            let size = parseFloat(fontSize);
-            document.fonts.load(font, text.textContent).finally(() => {
-              while (size > 40 && (text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth)) text.style.fontSize = `${(size -= 1)}px`;
-            });
-          "
-        />
+        <img src="/icon.svg" alt="" />
         {{name}}
       </div>
       <div class="sc-text" data-fit>{{text}}</div>
