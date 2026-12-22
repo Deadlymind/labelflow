@@ -39,6 +39,10 @@ describe("templates", () => {
     expect(at(shop, "code")).toMatchObject({ code: "code128", text: "{SKU}" });
     expect(at(shop, "weight")).toMatchObject({ text: "{Price}" });
     expect(at(templateFor("price", size, { name: "", columns: ["EAN", "Item"], rows: rows(["4006381333931", "Pencil"]) }), "code")).toMatchObject({ code: "ean13", text: "{EAN}" });
+    // One slip of the finger does not turn a list of EANs into something else. It is found when the labels are checked.
+    const slip = [["4006381333931", "Pencil"], ["4006381333932", "Pen"], ["2000000000015", "Ink"]];
+    expect(at(templateFor("price", size, { name: "", columns: ["EAN", "Item"], rows: rows(...slip) }), "code")).toMatchObject({ code: "ean13" });
+    expect(at(templateFor("price", size, { name: "", columns: ["No.", "Item"], rows: rows(["200000000001", "Pencil"], ["200000000002", "Pen"]) }), "code")).toMatchObject({ code: "code128", text: "{No.}" });
     expect(at(templateFor("inventory", size, { name: "", columns: ["Room"], rows: rows(["Kitchen"]) }), "code")).toMatchObject({ code: "qr", text: "{Room}" });
     // Nothing of the jam fair is left on anybody's certificate.
     const certificate = templateFor("certificate", { w: 297, h: 210 }, { name: "Course 7.csv", columns: ["Name", "Course"], rows: rows(["Rae", "First aid"]) });

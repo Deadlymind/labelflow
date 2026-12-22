@@ -114,12 +114,13 @@ export function MoreMenu({ onOpen, onFile, onEarlier, onNew, sheets, onSheet, bu
 /** What stands in the place of the red button while a PDF is being made. */
 function Printing({ meter, waiting, onCancel }: { meter: Meter; waiting: boolean; onCancel: () => void }) {
   const { done, all } = useSyncExternalStore(meter.watch, meter.now, meter.now);
+  const running = !waiting && all > 0;
   return (
     <div className="press-busy">
-      <span className="press-fill" style={{ transform: `scaleX(${!waiting && all ? done / all : 0})` }} />
-      <p role="status" translate="no">
-        {waiting ? t("Checking the labels…") : all ? t("{done} of {all} labels", { done, all }) : t("Preparing…")}
-      </p>
+      <span className="press-fill" style={{ transform: `scaleX(${running ? done / all : 0})` }} />
+      {/* Screen readers ask it how far it is. Reading every number out would drown everything else. */}
+      <progress className="unseen" aria-label={t("Download PDF")} max={Math.max(1, all)} value={running ? done : undefined} />
+      <p translate="no">{waiting ? t("Checking the labels…") : running ? t("{done} of {all} labels", { done, all }) : t("Preparing…")}</p>
       <button type="button" aria-label={t("Cancel export")} title={t("Cancel export")} onClick={onCancel}>
         <X size={20} strokeWidth={2.5} aria-hidden="true" />
       </button>

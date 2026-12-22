@@ -76,7 +76,7 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: read
     try {
       const blob = await make(sheet, control.signal);
       const { title } = latest.current;
-      save(blob, fileName(sheet === undefined ? title : `${title} ${t("Sheet {number}", { number: sheet + 1 })}`, "pdf"), { next: ["pdfkit"] });
+      save(blob, fileName(sheet === undefined ? title : t("{title}, sheet {number}", { title, number: sheet + 1 }), "pdf"), { next: ["pdfkit"] });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") toast.info(t("Export cancelled."), { id: "saved" });
       else toast.error(reasonOf(error, "The PDF could not be made. Try fewer labels at a time, or close other tabs first."), { id: "saved" });

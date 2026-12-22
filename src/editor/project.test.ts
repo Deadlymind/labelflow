@@ -85,6 +85,10 @@ describe("new parts", () => {
   it("find the column that holds codes", () => {
     expect(codeColumn(table)).toEqual({ column: "Code", code: "ean13" });
     expect(codeColumn({ ...guests, columns: ["Guest", "City", "SKU"] })).toEqual({ column: "SKU", code: "code128" });
+    // Twelve digits are a UPC when they all fit, and otherwise somebody's own numbers.
+    const shop = (...codes: string[]) => ({ name: "", columns: ["Item", "Barcode"], rows: codes.map((code, index) => ({ id: index + 1, cells: ["Pencil", code] })) });
+    expect(codeColumn(shop("036000291452", "012345678905"))).toEqual({ column: "Barcode", code: "ean13" });
+    expect(codeColumn(shop("200000000001", "200000000002"))).toEqual({ column: "Barcode", code: "code128" });
   });
 
   it("land in the middle, or where they are let go, and never outside", () => {

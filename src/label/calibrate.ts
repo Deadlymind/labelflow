@@ -31,7 +31,7 @@ export function correctionFrom(measured: Measured, target: Measured): Correction
 }
 
 /** How far a number may be off. Anything beyond is a typing mistake, not a printer. */
-export const slack = (key: keyof Measured, target: Measured): number => (key === "left" || key === "top" ? Math.min(15, target[key]) : target[key] * 0.1);
+const slack = (key: keyof Measured, target: Measured): number => (key === "left" || key === "top" ? Math.min(15, target[key]) : target[key] * 0.1);
 export const plausible = (measured: Measured, target: Measured): boolean =>
   (Object.keys(target) as (keyof Measured)[]).every((key) => Number.isFinite(measured[key]) && measured[key] > 0 && Math.abs(measured[key] - target[key]) <= slack(key, target));
 export const isStraight = ({ sx, sy, dx, dy }: Correction): boolean => Math.abs(sx - 1) < 1e-6 && Math.abs(sy - 1) < 1e-6 && Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6;

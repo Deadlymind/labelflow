@@ -19,8 +19,8 @@ export function Scan() {
   const text = texts[kind];
   const write = (next: string) => setTexts({ ...texts, [kind]: next });
   const problem = problemOf(kind, text);
-  // Thirteen digits with a wrong last one: the right one is known.
-  const mended = kind === "ean13" ? mend(text) : undefined;
+  // When only the check digit is wrong or missing, the right number is known.
+  const mended = kind === "ean13" ? mend([text])[0] : undefined;
   return (
     <section className="scan" aria-labelledby="scan-title">
       <div className="scan-words">
@@ -66,10 +66,7 @@ function verdict(kind: CodeKind, text: string): string {
   const code = encode(kind, text);
   const size = code.kind === "bars" ? code.bars.width : code.grid.size;
   const width = figure(Math.ceil(size * finest[kind] * 10) / 10);
-  if (kind === "ean13") {
-    const typed = text.replace(/\D/g, "").length === 13;
-    return t(typed ? "The check digit {digit} is right. Print it at least {width} mm wide." : "The check digit {digit} is added. Print it at least {width} mm wide.", { digit: code.text[12], width });
-  }
+  if (kind === "ean13") return t("The check digit {digit} is right. Print it at least {width} mm wide.", { digit: code.text.slice(-1), width });
   if (kind === "code128") return t("Every sign can be encoded. Print it at least {width} mm wide.", { width });
   return t("{size} by {size} squares. Print it at least {width} mm wide.", { size, width });
 }

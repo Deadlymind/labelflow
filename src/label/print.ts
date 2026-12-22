@@ -57,18 +57,6 @@ function press(file: PdfFile) {
   const pictures = new Map<string, { name: string; id: Id; w: number; h: number }>();
   let count = 0;
 
-  /** An empty area to draw on. A canvas that only ever grows is quicker than one that gets a new size for every text. */
-  const clean = (w: number, h: number) => {
-    const [wide, high] = [Math.max(canvas.width, w), Math.max(canvas.height, h)];
-    if (w > canvas.width || h > canvas.height) {
-      const roomy = wide * high <= mostDots;
-      canvas.width = roomy ? wide : w;
-      canvas.height = roomy ? high : h;
-      return;
-    }
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, w, h);
-  };
   const draw = (text: string, size: number, font: FontId, weight: number, align: CanvasTextAlign, leftwards: boolean): Stamp | null => {
     const set = () => {
       context.font = fontAt(font, weight, 100);
@@ -85,10 +73,11 @@ function press(file: PdfFile) {
     const scale = Math.min(wanted, wanted * Math.sqrt(mostDots / Math.max(1, (left + right) * (up + down) * wanted * wanted)));
     // One dot of air on every side, because letters can reach a little further than they say.
     const [w, h] = [Math.ceil((left + right) * scale) + 4, Math.ceil((up + down) * scale) + 4];
-    clean(w, h);
+    canvas.width = w;
+    canvas.height = h;
     set();
-    const grown = (size / 100) * scale;
-    context.setTransform(grown, 0, 0, grown, left * scale + 2, up * scale + 2);
+    context.translate(left * scale + 2, up * scale + 2);
+    context.scale((size / 100) * scale, (size / 100) * scale);
     context.fillText(text, 0, 0);
     const { data } = context.getImageData(0, 0, w, h);
     count += 1;

@@ -159,9 +159,26 @@ test.describe("codes", () => {
     await page.getByRole("button", { name: "Download PDF" }).click();
     await expect(page.getByRole("dialog", { name: "Some codes cannot be printed" })).toBeVisible();
     await page.getByRole("button", { name: "Show the first one" }).click();
-    await page.getByRole("button", { name: "Correct 1 check digit in the table" }).click();
+    await page.getByRole("button", { name: "Correct 1 number in the table" }).click();
     await expect(cell(page, "Code", 3)).toHaveValue("2000000000039");
     await expect(page.getByText("All 12 labels are ready")).toBeVisible();
+  });
+
+  test("reads UPCs and mends what a spreadsheet has spoiled", async ({ page }) => {
+    await openEditor(page);
+    // One has a wrong last digit, and one has lost the zero in front.
+    await files(page).setInputFiles(csv("Corner_shop.csv", "Item,UPC\nTissues,036000291452\nLemon tea,042100005264\nPencils,012345678905\nRubber bands,012345678906\nPaper clips,36000291452\n"));
+    await expect(page.getByRole("button", { name: "2 labels need a look" })).toBeVisible();
+    await side(page).getByRole("button", { name: "{UPC}" }).click();
+    await expect(side(page).getByText("Scans as 036000291452")).toBeVisible();
+    await expect(side(page).getByRole("radio", { name: "EAN/UPC" })).toBeChecked();
+    await side(page).getByRole("button", { name: "Correct 2 numbers in the table" }).click();
+    await expect(cell(page, "UPC", 4)).toHaveValue("012345678905");
+    await expect(cell(page, "UPC", 5)).toHaveValue("036000291452");
+    await expect(page.getByText("All 5 labels are ready")).toBeVisible();
+    await shoot(page, "app-editor-upc");
+    await bar(page, "Undo").click();
+    await expect(cell(page, "UPC", 5)).toHaveValue("36000291452");
   });
 
   test("changes from bars to QR and warns about red bars", async ({ page }) => {
@@ -203,7 +220,7 @@ test.describe("codes", () => {
     await page.getByRole("button", { name: "Previous sheet" }).click();
     await page.getByRole("button", { name: "Other downloads" }).click();
     const first = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
-    expect(first.name).toBe("The little jam fair Sheet 1.pdf");
+    expect(first.name).toBe("The little jam fair, sheet 1.pdf");
     await page.getByRole("button", { name: "Download PDF" }).click();
     await expect(page.getByRole("dialog")).toContainText("1 label would come out with a crossed-out box instead of its code.");
     const whole = await downloaded(page, () => page.getByRole("button", { name: "Download anyway" }).click());
@@ -263,16 +280,31 @@ test.describe("sheets", () => {
     const whole = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     expect(readPdf(whole.bytes).pages).toBe(4);
     // The next sheet lies beside this one. A click brings it to the front.
-    await page.getByRole("button", { name: "Sheet 2", exact: true }).click();
+    await page.getByRole("button", { name: "Go to sheet 2" }).click();
     await expect(page.getByRole("textbox", { name: "Number of the sheet" })).toHaveValue("2");
-    await expect(page.getByRole("button", { name: "Sheet 1", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go to sheet 1" })).toBeVisible();
     await page.waitForTimeout(350);
     await page.getByRole("button", { name: /^Place 5,/ }).hover();
     await shoot(page, "app-sheet-second");
     await page.getByRole("button", { name: "Other downloads" }).click();
     const single = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
-    expect(single.name).toBe("The little jam fair Sheet 2.pdf");
+    expect(single.name).toBe("The little jam fair, sheet 2.pdf");
     expect(readPdf(single.bytes).pages).toBe(1);
+  });
+
+  test("starts again with the sample on its first sheet, and undo brings the work back", async ({ page }) => {
+    await openEditor(page);
+    await view(page, "Sheet").click();
+    await side(page).getByRole("textbox", { name: "Copies", exact: true }).fill("3");
+    await page.getByRole("button", { name: "Go to sheet 2" }).click();
+    await expect(page.getByRole("textbox", { name: "Number of the sheet" })).toHaveValue("2");
+    await bar(page, "More").click();
+    await page.getByRole("button", { name: "Start again with the sample" }).click();
+    await expect(page.getByText("The sample is back.")).toBeVisible();
+    await expect(page.getByText("12 labels, 2 sheets")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Number of the sheet" })).toHaveValue("1");
+    await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("36 labels, 4 sheets")).toBeVisible();
   });
 
   test("describes a sheet that nobody sells", async ({ page }) => {
@@ -309,6 +341,12 @@ test.describe("sheets", () => {
     mkdirSync("e2e/.shots", { recursive: true });
     writeFileSync("e2e/.shots/app-test-sheet.pdf", sheet.bytes);
     await page.getByRole("textbox", { name: "Left edge of the paper to the cross" }).fill("21.5");
+    // Read off in centimetres by mistake. The number stays as it was typed, and is not taken.
+    await page.getByRole("textbox", { name: "Length of the line to the side" }).fill("9.95");
+    await page.keyboard.press("Tab");
+    await expect(page.getByText("One of the numbers is too far off for a printer.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Correct my PDFs" })).toBeDisabled();
+    await expect(page.getByRole("textbox", { name: "Length of the line to the side" })).toHaveValue("9.95");
     await page.getByRole("textbox", { name: "Length of the line to the side" }).fill("99.5");
     await expect(page.getByText("Prints move by")).toBeVisible();
     await shoot(page, "app-printer");

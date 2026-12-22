@@ -1,6 +1,6 @@
 // Designs to start from. The words come in the language of the page.
 import { rtl, t } from "@/i18n";
-import { problemOf } from "./codes";
+import { mostlyEan } from "./codes/ean13";
 import { bind, type CodePart, columnsOf, type Design, mirrored, type Part, renameIn, resize, type ShapePart, type TextPart } from "./design";
 import { compile, field, missingFields, numberField } from "./fields";
 import type { Paper, Stock } from "./stock";
@@ -164,7 +164,7 @@ export function templateFor(id: TemplateId, size: { w: number; h: number }, tabl
       // Article numbers of a house's own rarely are EANs. Code 128 takes them as they are.
       const fill = compile(part.text, table.columns);
       const texts = sample.map((cells) => fill(cells, "1")).filter((one) => one.trim());
-      if (texts.some((one) => problemOf("ean13", one))) return [{ ...part, code: "code128" }];
+      if (texts.length && !mostlyEan(texts)) return [{ ...part, code: "code128" }];
     }
     return [part];
   });

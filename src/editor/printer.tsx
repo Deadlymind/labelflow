@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
-import { correctionFrom, type Measured, plausible, slack, targetFor } from "@/label/calibrate";
+import { correctionFrom, type Measured, plausible, targetFor } from "@/label/calibrate";
 import type { Stock } from "@/label/stock";
 import { Dialog } from "@/ui/dialog";
 import { NumberField } from "@/ui/field";
@@ -81,11 +81,6 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       foot={
         <>
-          {!good && (
-            <p className="says" data-bad="" role="alert">
-              One of the numbers is too far off for a printer. Was the page printed at actual size?
-            </p>
-          )}
           {printers[key] && (
             <button type="button" className="btn second" onClick={() => void keep(null)}>
               Forget the correction
@@ -115,16 +110,16 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
               <p>Measure four lengths on the print with a ruler. The drawing shows which one.</p>
               <div className="own-numbers">
                 {(Object.keys(names) as (keyof Measured)[]).map((one) => (
-                  <NumberField key={one} label={names[one]} unit="mm" step={0.5} digits={2} min={Number((target[one] - slack(one, target)).toFixed(1))} max={Number((target[one] + slack(one, target)).toFixed(1))} value={measured[one]} onFocus={() => setLit(one)} onChange={(value) => setMeasured({ ...measured, [one]: value })} />
+                  <NumberField key={one} label={names[one]} unit="mm" step={0.5} digits={2} min={0} max={1200} value={measured[one]} onFocus={() => setLit(one)} onChange={(value) => setMeasured({ ...measured, [one]: value })} />
                 ))}
               </div>
             </li>
           </ol>
-          {good && (
-            <p className="says" role="status" translate="no">
-              {t("Prints move by {x} mm to the side and {y} mm up or down, and are scaled to {width} × {height} %.", { x: figure(dx, 2), y: figure(dy, 2), width: figure(sx * 100, 2), height: figure(sy * 100, 2) })}
-            </p>
-          )}
+          <p className="says" data-bad={good ? undefined : ""} role="status" translate="no">
+            {good
+              ? t("Prints move by {x} mm to the side and {y} mm up or down, and are scaled to {width} × {height} %.", { x: figure(dx, 2), y: figure(dy, 2), width: figure(sx * 100, 2), height: figure(sy * 100, 2) })
+              : t("One of the numbers is too far off for a printer. Was the page printed at actual size?")}
+          </p>
         </div>
       </div>
     </Dialog>

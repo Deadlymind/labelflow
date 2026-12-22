@@ -57,9 +57,11 @@ export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "rea
     // The standard asks for four, but phones are content with two.
     return { module, quiet: [2, 2], digits: [], rects: runsOf(code.grid).map((run) => ({ x: left + run.x * module, y: top + run.y * module, w: run.width * module, h: run.height * module })) };
   }
-  // The first digit of an EAN stands to the left of its bars.
+  // The first digit of an EAN stands to the left of its bars. A UPC has one on either side.
+  const upc = part.code === "ean13" && code.text.length === 12;
   const lead = part.code === "ean13" && part.readable ? 9 : 0;
-  const module = w / (code.bars.width + lead);
+  const trail = upc && part.readable ? 9 : 0;
+  const module = w / (lead + code.bars.width + trail);
   const size = part.readable ? Math.min(h * 0.3, part.code === "ean13" ? module * 9.6 : 3.6) : 0;
   const tall = part.readable ? h - size * 1.02 : h;
   const rects = code.bars.bars.map((bar) => ({ x: (lead + bar.at) * module, y: 0, w: bar.width * module, h: bar.long && part.readable ? Math.min(h, tall + size * 0.45) : tall }));
@@ -69,12 +71,14 @@ export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "rea
     if (part.code === "ean13") {
       // One digit below each pattern of seven modules.
       [...code.text].forEach((digit, index) => {
-        const at = index === 0 ? lead / 2 - 1 : lead + (index < 7 ? 3 + (index - 1) * 7 : 50 + (index - 7) * 7) + 3.5;
+        const place = index + (upc ? 1 : 0);
+        const below = lead + (place < 7 ? 3 + (place - 1) * 7 : 50 + (place - 7) * 7) + 3.5;
+        const at = index === 0 ? lead / 2 - 1 : upc && index === 11 ? lead + code.bars.width + trail / 2 + 1 : below;
         digits.push({ text: digit, x: at * module, y, size });
       });
     } else digits.push({ text: code.text.replace(/[^ -~]/g, "·"), x: w / 2, y, size });
   }
-  return { module, quiet: [Math.max(0, code.bars.quiet[0] - lead), code.bars.quiet[1]], rects, digits };
+  return { module, quiet: [Math.max(0, code.bars.quiet[0] - lead), Math.max(0, code.bars.quiet[1] - trail)], rects, digits };
 }
 
 /** A code that cannot be made is shown as an empty frame with a cross, never as bars that lie. */

@@ -136,7 +136,7 @@ export function SheetView({ used, sheet, sheets, zoom, onScale, current, onUse, 
           </div>
           <SheetCanvas {...print} sheet={sheet} scale={scale} blanks={false} leftwards={rtl()} />
           {beside.map((by) => (
-            <button key={sheet + by} type="button" className="sheet-page sheet-beside" data-plain={stock.plain ? "" : undefined} style={{ left: by * way * pitch }} aria-label={t("Sheet {number}", { number: sheet + by + 1 })} onClick={() => onGo(sheet + by)}>
+            <button key={sheet + by} type="button" className="sheet-page sheet-beside" data-plain={stock.plain ? "" : undefined} style={{ left: by * way * pitch }} aria-label={t("Go to sheet {number}", { number: sheet + by + 1 })} onClick={() => onGo(sheet + by)}>
               <SheetCanvas {...print} sheet={sheet + by} scale={scale} blanks leftwards={rtl()} />
             </button>
           ))}

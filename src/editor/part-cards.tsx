@@ -27,7 +27,7 @@ import { type ReactNode, useMemo, useRef } from "react";
 import { faces, families } from "@/fonts";
 import { plural, t } from "@/i18n";
 import { ruler } from "@/label/canvas";
-import { type CodeKind, codeNames, type Level, levels, survives } from "@/label/codes";
+import { type CodeKind, codeNames, encode, type Level, levels, problemOf, survives } from "@/label/codes";
 import { mend } from "@/label/codes/ean13";
 import { change, type CodePart, type Design, type Edge, fonts, type LinePart, line, type Part, type PicturePart, point, restack, type ShapePart, spread, type TextPart, type Turn } from "@/label/design";
 import { settingOf, textIn } from "@/label/draw";
@@ -145,10 +145,13 @@ function CodeCard({ part }: { part: CodePart }) {
   const { ready, values, plan, act, flaws } = useBench();
   const edit = useEdit(part);
   const text = textIn(ready, part, values);
-  // Check digits can be put right in the table when the code shows one column and nothing else.
+  // What a scanner reads, not what the table says: spaces in an EAN are gone, for example.
+  const scanned = problemOf(part.code, text, part.level) ? undefined : encode(part.code, text, part.level).text;
+  // Numbers can be put right in the table when the code shows one column and nothing else.
   const [only] = fieldsOf(part.text);
   const column = part.code === "ean13" && part.text.trim() === `{${only}}` ? plan.table.columns.findIndex((name) => name.toLocaleLowerCase() === only.toLocaleLowerCase()) : -1;
-  const broken = useMemo(() => (column < 0 ? 0 : plan.table.rows.filter((row) => mend(row.cells[column] ?? "")).length), [column, plan.table]);
+  const mended = useMemo(() => (column < 0 ? [] : mend(plan.table.rows.map((row) => row.cells[column] ?? ""))), [column, plan.table]);
+  const broken = mended.filter((number) => number !== undefined).length;
   const kind = (code: CodeKind) => {
     if ((code === "qr") === (part.code === "qr")) return edit({ code });
     // Bars are wide, QR codes are square. The square grows downwards as far as there is a margin left.
@@ -162,19 +165,28 @@ function CodeCard({ part }: { part: CodePart }) {
         <Choice legend="Kind of code" value={part.code} onChange={kind} options={(["code128", "ean13", "qr"] as const).map((value) => ({ value, label: codeNames[value], plain: true }))} />
         <WordsField label="Text of the code" rows={1} value={part.text} onChange={(next) => edit({ text: next })} />
         <Flaw part={part} />
-        {!flaws.some((finding) => finding.part === part.id) && (
+        {scanned !== undefined && !flaws.some((finding) => finding.part === part.id) && (
           <p className="says" role="status">
             <Tick size={18} strokeWidth={3} aria-hidden="true" />
-            <span translate="no">{t("Scans as {text}", { text: text.length > 60 ? `${text.slice(0, 58)}…` : text })}</span>
+            <span translate="no">{t("Scans as {text}", { text: scanned.length > 60 ? `${scanned.slice(0, 58)}…` : scanned })}</span>
           </p>
         )}
         {broken > 0 && (
           <button
             type="button"
             className="btn small"
-            onClick={() => act.table((table) => ({ ...table, rows: table.rows.map((row) => (mend(row.cells[column] ?? "") ? { ...row, cells: row.cells.with(column, mend(row.cells[column]) ?? "") } : row)) }))}
+            onClick={() =>
+              act.table((table) => {
+                const right = mend(table.rows.map((row) => row.cells[column] ?? ""));
+                const rows = table.rows.map((row, index) => {
+                  const number = right[index];
+                  return number === undefined ? row : { ...row, cells: row.cells.with(column, number) };
+                });
+                return { ...table, rows };
+              })
+            }
           >
-            {plural(broken, "Correct {count} check digit in the table", "Correct {count} check digits in the table")}
+            {plural(broken, "Correct {count} number in the table", "Correct {count} numbers in the table")}
           </button>
         )}
       </Card>

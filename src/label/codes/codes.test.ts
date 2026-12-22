@@ -40,7 +40,7 @@ describe("Code 128", () => {
   });
 });
 
-describe("EAN-13", () => {
+describe("EAN-13 and UPC", () => {
   it("computes the check digit", () => {
     expect(checkDigit("590123412345")).toBe(7);
     expect(checkDigit("400638133393")).toBe(1);
@@ -54,13 +54,35 @@ describe("EAN-13", () => {
     expect(code.bars.filter((bar) => bar.long)).toHaveLength(6);
   });
 
-  it("completes twelve digits and refuses a wrong thirteenth", () => {
-    expect(readEan13("4006381 33393")).toEqual({ digits: "4006381333931" });
-    expect(readEan13("400-6381333931")).toEqual({ digits: "4006381333931" });
+  it("draws a UPC with long bars for its first and last digit", () => {
+    // 0 36000 29145 2, put together from the table in the standard: guard, six digits, centre, six digits, guard.
+    const left = ["0001101", "0111101", "0101111", "0001101", "0001101", "0001101"];
+    const right = ["1101100", "1110100", "1100110", "1011100", "1001110", "1101100"];
+    expect(modulesOf("036000291452")).toBe(`101${left.join("")}01010${right.join("")}101`);
+    expect(modulesOf("036000291452")).toBe(modulesOf("0036000291452"));
+    expect(ean13("036000291452").bars.filter((bar) => bar.long)).toHaveLength(10);
+  });
+
+  it("refuses a number whose last digit does not fit", () => {
+    expect(readEan13("400-6381 333931")).toEqual({ digits: "4006381333931" });
     expect(readEan13("4006381333930")).toMatchObject({ problem: { values: { digit: 1 } } });
-    expect([mend("4006381333930"), mend("400 6381 33393-0"), mend("4006381333931"), mend("400638133393"), mend("JAR-0003")]).toEqual(["4006381333931", "4006381333931", undefined, undefined, undefined]);
-    expect(readEan13("12345")).toHaveProperty("problem");
+    expect(readEan13("12345")).toMatchObject({ problem: { values: { count: 5 } } });
     expect(readEan13("40063813339AB")).toHaveProperty("problem");
+  });
+
+  it("takes twelve digits as a UPC and never guesses", () => {
+    expect(readEan13("0 36000 29145 2")).toEqual({ digits: "036000291452" });
+    // An EAN without its check digit, or a UPC with a wrong one: both ways out are named.
+    expect(readEan13("400638133393")).toMatchObject({ problem: { values: { last: 0, digit: 1 } } });
+  });
+
+  it("puts a column of numbers right", () => {
+    expect(mend(["4006381333930", "400 6381 33393-0", "4006381333931", "JAR-0003", ""])).toEqual(["4006381333931", "4006381333931", undefined, undefined, undefined]);
+    // UPCs, one of them with a slip of the finger, and one that has lost its zero in a spreadsheet.
+    expect(mend(["036000291452", "012345678905", "036000291453", "36000291452"])).toEqual([undefined, undefined, "036000291452", "036000291452"]);
+    // Numbers without check digits. The third fits as a UPC by accident and is completed like the others.
+    expect(mend(["200000000001", "200000000002", "200000000004"])).toEqual(["2000000000015", "2000000000022", "2000000000046"]);
+    expect(mend(["400638133393"])).toEqual(["4006381333931"]);
   });
 });
 
@@ -129,7 +151,7 @@ describe("QR", () => {
 
 describe("encode", () => {
   it("gives the text that people read below the bars", () => {
-    expect(encode("ean13", "200000000001").text).toBe("2000000000015");
+    expect(encode("ean13", "2000 0000 0001-5").text).toBe("2000000000015");
     expect(encode("code128", "LOT 7").text).toBe("LOT 7");
     expect(encode("qr", "x").kind).toBe("grid");
   });

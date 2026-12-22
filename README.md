@@ -12,7 +12,7 @@ It is one of the free [Loadout](https://deadlymind.com/en/loadout) apps.
 
 - **Tables.** Opens Excel, OpenDocument, CSV and TSV files with up to 5,000 rows, or cells pasted from a spreadsheet. Every cell can be edited in place. Rows can be searched, sorted, switched off and added, and repeated ones skipped.
 - **A free designer.** Text, bars, QR codes, pictures, lines and boxes, placed by dragging with snapping, by typing millimetres or with the arrow keys. Several parts move, line up and spread out together. Any text can hold columns. Seven designs to start from, and your own are kept.
-- **Codes.** EAN-13, Code 128 and QR for every row. A wrong check digit is found, explained and put right with one click.
+- **Codes.** EAN-13, UPC, Code 128 and QR for every row. A wrong check digit is found, explained and put right with one click.
 - **Checks.** Every label is looked at before it prints: words that do not fit or have the colour of their ground, codes that are wrong, too small, covered or crowded, texts and codes that reach over the edge, pictures and columns that are missing.
 - **Sheets.** 16 sheets by size and order number, five rolls, plain paper with cut guides, and sheets you describe yourself. Places that are already used up are left out. Copies can come from a column, and every label can carry a running number.
 - **Your printer.** A test sheet and four measured lengths are enough to correct what a printer shifts or stretches.

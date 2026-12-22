@@ -2,6 +2,7 @@
 import { Barcode, Image as ImageIcon, type LucideIcon, Minus, QrCode, Square, Type } from "lucide-react";
 import { t } from "@/i18n";
 import { type CodeKind, problemOf } from "@/label/codes";
+import { mostlyEan } from "@/label/codes/ean13";
 import { type Design, newId, type Part, point } from "@/label/design";
 import { field } from "@/label/fields";
 import type { Table } from "@/label/table";
@@ -23,13 +24,13 @@ const bound = (value: number, low: number, high: number) => Math.min(high, Math.
 const tidy = (value: number) => Number(value.toFixed(2));
 
 const filled = (table: Table, column: number) => table.rows.slice(0, 60).map((row) => (row.cells[column] ?? "").trim()).filter(Boolean);
-/** The column that most likely holds codes, and the kind of code that takes all of them. */
+/** The column that most likely holds codes, and the kind of code that suits it. */
 export function codeColumn(table: Table): { column: string; code: CodeKind } {
-  const fits = (kind: CodeKind) => table.columns.findIndex((_, column) => filled(table, column).length > 0 && filled(table, column).every((cell) => !problemOf(kind, cell)));
-  const ean = fits("ean13");
-  if (ean >= 0) return { column: table.columns[ean], code: "ean13" };
-  const named = table.columns.find((name) => /code|sku|ean|gtin|barcode|\bid\b|nr\.?$|no\.?$|number/i.test(name));
-  return { column: named ?? table.columns[Math.max(0, fits("code128"))] ?? "", code: "code128" };
+  const ean = table.columns.find((_, column) => mostlyEan(filled(table, column)));
+  if (ean !== undefined) return { column: ean, code: "ean13" };
+  const named = table.columns.find((name) => /code|sku|ean|upc|gtin|barcode|\bid\b|nr\.?$|no\.?$|number/i.test(name));
+  const plain = table.columns.find((_, column) => filled(table, column).length > 0 && filled(table, column).every((cell) => !problemOf("code128", cell)));
+  return { column: named ?? plain ?? table.columns[0] ?? "", code: "code128" };
 }
 
 type Wish = {

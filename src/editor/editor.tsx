@@ -119,6 +119,7 @@ export function Editor() {
     startOver();
     parts.deselect();
     front.go(1, 0);
+    setSheet(0);
     toast.info(t("The sample is back."), { id: "opened", action: { label: t("Undo"), onClick: doc.undo } });
   };
 

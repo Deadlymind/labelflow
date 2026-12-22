@@ -44,6 +44,8 @@ test.describe("the machine on the home page", () => {
     await shoot(page, "app-home-code-wrong");
     await page.getByRole("button", { name: "Use 2000000000039" }).click();
     await expect(page.getByText("The check digit 9 is right.")).toBeVisible();
+    await code.fill("0 36000 29145 2");
+    await expect(page.getByText("The check digit 2 is right.")).toBeVisible();
     await page.getByRole("radio", { name: "QR" }).check({ force: true });
     await shoot(page, "app-home-code-qr");
     const place = page.getByRole("button", { name: /^Place 7,/ });

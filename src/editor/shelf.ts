@@ -1,5 +1,5 @@
 // Things the visitor keeps in this browser beside the current work: designs, sheets and what their printer does.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readKey, writeKey } from "@/kit";
 import { type Design, readDesign } from "@/label/design";
 import type { Measured } from "@/label/calibrate";
@@ -27,12 +27,15 @@ type Shelf<T> = { list: T; ready: boolean; /** False when this browser refuses t
 function useShelf<T>(key: string, empty: T, read: (data: unknown) => T): Shelf<T> {
   const [list, setList] = useState(empty);
   const [ready, setReady] = useState(false);
+  /** The list in the page is newer than the stored one, for as long as this browser cannot store it. */
+  const ahead = useRef(false);
   useEffect(() => {
     let active = true;
     const load = () =>
       readKey<unknown>(key)
         .then((data) => {
-          if (active && data !== undefined) setList(read(data));
+          // Nothing there may also mean that another tab has emptied the shelf.
+          if (active && !ahead.current) setList(data === undefined ? empty : read(data));
         })
         .catch(() => undefined)
         .finally(() => {
@@ -47,12 +50,14 @@ function useShelf<T>(key: string, empty: T, read: (data: unknown) => T): Shelf<T
       active = false;
       document.removeEventListener("visibilitychange", back);
     };
-  }, [key, read]);
+  }, [key, read, empty]);
   const put = useCallback(
     async (next: T) => {
+      ahead.current = true;
       setList(next);
       try {
         await writeKey(key, next);
+        ahead.current = false;
         return true;
       } catch {
         return false;

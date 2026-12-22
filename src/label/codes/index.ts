@@ -8,7 +8,7 @@ import { type Grid, type Level, problemOfQr, qr } from "./qr";
 export type { Bars } from "./bars";
 export { type Grid, type Level, levels, runsOf, survives } from "./qr";
 export type CodeKind = "code128" | "ean13" | "qr";
-export const codeNames: Record<CodeKind, string> = { code128: "Code 128", ean13: "EAN-13", qr: "QR" };
+export const codeNames: Record<CodeKind, string> = { code128: "Code 128", ean13: "EAN/UPC", qr: "QR" };
 
 type Code = { kind: "bars"; bars: Bars; text: string } | { kind: "grid"; grid: Grid; text: string };
 

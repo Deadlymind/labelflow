@@ -246,7 +246,7 @@ export function bind(design: Design, columns: readonly string[], sample: readonl
     free.splice(free.indexOf(to), 1);
     moved.push({ from, to });
   };
-  for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
+  for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|upc|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
   for (const name of wanted.filter((one) => !moved.some(({ from }) => from === one) && !inBars.has(one.toLocaleLowerCase()))) take(name, free.find((one) => !holds(one, digits)) ?? free[0]);
   // All at once, so that no column is renamed twice.
   const places = new Map(moved.map(({ from }, index) => [from, `\u0001${index}\u0001`]));

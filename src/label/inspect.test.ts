@@ -32,6 +32,15 @@ describe("checking a label", () => {
     expect(inspect(prepare(red, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look" })]);
   });
 
+  it("puts the first and the last digit of a UPC beside the bars", () => {
+    const { digits, module, rects, quiet } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 113, h: 30 }, "036000291452");
+    expect(module).toBe(1);
+    expect(quiet).toEqual([0, 0]);
+    expect(digits.map((digit) => digit.text).join("")).toBe("036000291452");
+    expect(digits.map((digit) => digit.x)).toEqual([3.5, 22.5, 29.5, 36.5, 43.5, 50.5, 62.5, 69.5, 76.5, 83.5, 90.5, 109.5]);
+    expect([Math.min(...rects.map((bar) => bar.x)), Math.max(...rects.map((bar) => bar.x + bar.w))]).toEqual([9, 104]);
+  });
+
   it("puts the digits of an EAN below their bars", () => {
     const { digits, module, rects } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 104, h: 30 }, "2000000000015");
     expect(module).toBe(1);
