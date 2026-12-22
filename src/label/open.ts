@@ -3,7 +3,7 @@ import { LabelError } from "./problem";
 import type { Answer, Workbook } from "./workbook";
 
 export const tableFiles = ".csv,.tsv,.txt,.xlsx,.xls,.ods";
-export const largest = 20 * 1024 * 1024;
+const largest = 20 * 1024 * 1024;
 
 export async function openTable(file: File, language: string): Promise<Workbook> {
   if (file.size > largest) throw new LabelError("{name} is larger than 20 MB. Keep only the columns you print and save it again.", { name: file.name });

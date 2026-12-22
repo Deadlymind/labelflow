@@ -12,7 +12,7 @@ export const shapes: Record<FontId, { cap: number; line: number; drop: number }>
 };
 /** Scripts with marks above and below the letters need more room. */
 const tall = /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Thai}\p{Script=Hebrew}]/u;
-export const shapeOf = (font: FontId, text: string) => (tall.test(text) ? { cap: 0.86, line: 1.5, drop: 0.4 } : shapes[font]);
+const shapeOf = (font: FontId, text: string) => (tall.test(text) ? { cap: 0.86, line: 1.5, drop: 0.4 } : shapes[font]);
 
 /** The width of a text set at size 1. */
 export type Measure = (text: string) => number;
@@ -40,7 +40,7 @@ export function wrapLine(text: string, room: number, measure: Measure): string[]
   return lines;
 }
 
-export type Setting = {
+type Setting = {
   /** The size the text ended up with, in the unit of the box. */
   size: number;
   lines: string[];

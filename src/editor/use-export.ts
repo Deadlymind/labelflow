@@ -1,15 +1,17 @@
 "use client";
-// Makes the PDF, with a number to watch and a way to stop.
+// Makes the PDF, with a number to watch and a way to stop. Nothing is printed before every label has been looked at.
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
-import { fileName, save, toast } from "@/kit";
+import { fileName, isWriting, save, toast } from "@/kit";
 import { ruler } from "@/label/canvas";
 import type { PrintJob } from "@/label/print";
 import { reasonOf } from "@/ui/words";
+import type { Checks } from "./use-checks";
 
 export type Progress = { done: number; all: number };
 
-export function useExport(job: PrintJob) {
+/** `onBroken` is called instead of saving when some codes cannot be printed. */
+export function useExport(job: PrintJob, checks: Checks, onBroken: (sheet?: number) => void) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const running = useRef<AbortController | null>(null);
   const latest = useRef(job);
@@ -54,10 +56,26 @@ export function useExport(job: PrintJob) {
     }
   };
 
+  // The red button waits for the checks.
+  const [asked, setAsked] = useState<{ sheet?: number } | null>(null);
+  useEffect(() => {
+    if (!asked || checks.busy) return;
+    setAsked(null);
+    if (checks.stops) onBroken(asked.sheet);
+    else void download(asked.sheet);
+  });
+
   return {
     progress,
+    waiting: asked !== null,
+    ask: (sheet?: number) => {
+      if (progress || asked || !job.jobs.length) return;
+      if (document.activeElement instanceof HTMLElement && isWriting(document.activeElement)) document.activeElement.blur();
+      setTimeout(() => setAsked({ sheet }));
+    },
+    /** Prints without asking about the codes again. */
     download,
-    cancel: () => running.current?.abort(),
+    cancel: () => (asked ? setAsked(null) : running.current?.abort()),
     /** The same file for another app. */
     file: async (): Promise<File> => new File([await make().finally(() => setProgress(null))], fileName(latest.current.title, "pdf"), { type: "application/pdf" }),
   };

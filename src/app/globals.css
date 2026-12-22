@@ -73,6 +73,14 @@
   --narrow: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
 }
 
+/* In these languages words have a typeface of their own. Numbers and Latin names stay in ours. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(body, p, button, nav a, summary, select, input, textarea, label, a.btn, dt, dd, th, td) {
+  font-family: var(--plain) !important;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(h1, h2, h3) {
+  font-family: var(--narrow) !important;
+}
+
 *,
 *::before,
 *::after {
@@ -86,6 +94,7 @@ html {
   text-size-adjust: 100%;
   scroll-padding-top: 24px;
   accent-color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
 }
 body {
   min-height: 100dvh;

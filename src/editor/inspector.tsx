@@ -67,7 +67,7 @@ function PartsHead({ parts }: { parts: readonly Part[] }) {
 /** A design in small, with the row that is in front. */
 function Tile({ ready, values, name, own, on, onClick }: { ready: Ready; values: Values; name: string; own?: boolean; on: boolean; onClick: () => void }) {
   const { w, h } = ready.design;
-  const scale = Math.min(118 / w, 76 / h);
+  const scale = Math.min(110 / w, 76 / h);
   return (
     <button type="button" className="tile" aria-pressed={on} onClick={onClick}>
       <span className="tile-ground">

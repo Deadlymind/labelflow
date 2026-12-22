@@ -13,6 +13,10 @@
   font-family: var(--narrow);
   white-space: nowrap;
 }
+/* The last one has nothing to lie under. */
+.stickers > :last-child .sticker {
+  margin-inline-end: 0;
+}
 .stickers.small {
   --size: clamp(64px, 8vw, 132px);
 }

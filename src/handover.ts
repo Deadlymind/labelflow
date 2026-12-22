@@ -22,6 +22,15 @@ export function handOver(what: Handover): void {
   }
 }
 
+/** Throws the parcel away unopened. */
+export function forgetHandover(): void {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // Without storage there is no parcel.
+  }
+}
+
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 /** Takes the parcel out of the storage, once. */

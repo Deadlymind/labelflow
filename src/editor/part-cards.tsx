@@ -138,9 +138,10 @@ function CodeCard({ part }: { part: CodePart }) {
   const broken = useMemo(() => (column < 0 ? 0 : plan.table.rows.filter((row) => mend(row.cells[column] ?? "")).length), [column, plan.table]);
   const kind = (code: CodeKind) => {
     if ((code === "qr") === (part.code === "qr")) return edit({ code });
-    // Bars are wide, QR codes are square.
-    const side = Math.min(plan.design.h - part.y, Math.max(part.h, part.w * 0.45));
-    edit(code === "qr" ? { code, w: side, h: side } : { code, w: Math.min(plan.design.w - part.x, Math.max(part.w * 1.9, 30)), h: part.h * 0.6, readable: true });
+    // Bars are wide, QR codes are square. The square grows downwards as far as there is a margin left.
+    const free = plan.design.h - part.y - Math.min(3, plan.design.h * 0.05);
+    const side = Number(Math.max(part.h, Math.min(part.w * 0.45, free)).toFixed(2));
+    edit(code === "qr" ? { code, w: side, h: side } : { code, w: Number(Math.min(plan.design.w - part.x, Math.max(part.w * 1.9, 30)).toFixed(2)), h: Number((part.h * 0.6).toFixed(2)), readable: true });
   };
   return (
     <>

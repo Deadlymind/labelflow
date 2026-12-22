@@ -90,6 +90,7 @@ test("works with the keyboard alone", async ({ page }) => {
   const number = page.getByRole("textbox", { name: "Number of the label" });
   await expect(number).toHaveValue("3");
   await cell(page, "Name", 3).focus();
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Bo Tan");
   await page.keyboard.press("Tab");
   await expect(cell(page, "Jam", 3)).toBeFocused();
@@ -124,4 +125,19 @@ test("takes along what was typed on the home page", async ({ page }) => {
   await page.waitForURL("**/editor/");
   await settle(page, 700);
   await expect(cell(page, "Name", 2)).toHaveValue("Wendy Oakes");
+  await expect(page.getByText("Kept on this device")).toBeVisible();
+
+  // A second visit from the home page does not wipe out the first piece of work.
+  await page.goto("/");
+  await settle(page);
+  await page.getByRole("link", { name: "Start with the jar label" }).click();
+  await page.waitForURL("**/editor/");
+  await settle(page, 700);
+  await expect(page.getByText("Your earlier work is still here.")).toBeVisible();
+  await expect(cell(page, "Name", 2)).toHaveValue("Julian Park");
+  await bar(page, "More").click();
+  await page.getByRole("button", { name: "Open your earlier work" }).click();
+  await expect(cell(page, "Name", 2)).toHaveValue("Wendy Oakes");
+  await bar(page, "Undo").click();
+  await expect(cell(page, "Name", 2)).toHaveValue("Julian Park");
 });

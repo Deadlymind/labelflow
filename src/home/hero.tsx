@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { rtl, t } from "@/i18n";
 import { prepare } from "@/label/draw";
 import { template } from "@/label/templates";
+import { product } from "@/site/product";
 import { Stickers } from "@/site/stickers";
 import { useLocale } from "@/use-locale";
 import { Knob } from "./knob";
@@ -50,7 +51,7 @@ export function Hero({ work }: { work: Work }) {
       </Press>
       <div className="hero-foot">
         <div className="hero-lead">
-          <p>Open a spreadsheet, design one label and print the rest: names, prices, barcodes and QR codes, on sheets or on a roll.</p>
+          <p>{product.guide}</p>
           <a className="btn" href="/editor/" onClick={() => takeAlong(work, { template: "product" })}>
             Open these labels in the editor
           </a>

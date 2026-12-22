@@ -6,7 +6,7 @@ import { fieldsOf, missingFields, numberField, renameField } from "./fields";
 export const fonts = ["plain", "narrow", "serif", "hand", "mono", "stencil"] as const;
 export type FontId = (typeof fonts)[number];
 export type Turn = 0 | 90 | 180 | 270;
-export type Align = "left" | "center" | "right";
+type Align = "left" | "center" | "right";
 
 type Box = {
   id: string;
@@ -35,7 +35,6 @@ export type PicturePart = Box & { kind: "picture"; picture: string; fit: "contai
 export type LinePart = Box & { kind: "line"; colour: string; dash: "solid" | "dashed" | "dotted" };
 export type ShapePart = Box & { kind: "box"; fill: string | null; colour: string | null; thick: number; round: number; oval?: boolean };
 export type Part = TextPart | CodePart | PicturePart | LinePart | ShapePart;
-export type PartKind = Part["kind"];
 
 export type Design = {
   name: string;
@@ -126,36 +125,72 @@ export function spread(design: Design, ids: ReadonlySet<string>, axis: "x" | "y"
   return change(design, new Set(places.keys()), (part) => ({ ...part, [axis]: places.get(part.id) }));
 }
 
-/** Fits a design to another label. Everything keeps its proportions, and the design is centred. */
+/** What holds on to a side of the label when the label becomes wider. */
+type Hold = "start" | "end" | "both" | "middle";
+function holdsOf(design: Design): (part: Part) => Hold {
+  const right = (part: Part) => design.w - part.x - part.w;
+  const wide = (part: Part) => part.w >= design.w * 0.8;
+  // Bands and boxes that touch the edge say nothing about the margin of the words.
+  const inner = design.parts.filter((part) => part.x > 0.05 && right(part) > 0.05);
+  const margin = { start: Math.min(...inner.map((part) => part.x)) + 0.5, end: Math.min(...inner.map(right)) + 0.5 };
+  const texts = design.parts.filter((part) => part.kind === "text");
+  const besideText = (part: Part, align: Align) => texts.some((text) => text.align === align && !text.turn && Math.abs(align === "right" ? right(text) - right(part) : text.x - part.x) < 0.2);
+  return (part) => {
+    const even = Math.abs(part.x - right(part)) <= design.w * 0.02;
+    const nearest = part.x <= right(part) ? "start" : "end";
+    if (part.kind === "picture" || part.kind === "code") {
+      if (!even) return nearest;
+      return besideText(part, "left") ? "start" : besideText(part, "right") ? "end" : "middle";
+    }
+    if (wide(part)) return "both";
+    // Words grow towards the free side: what starts somewhere keeps its start, and its end if that was the margin.
+    const flows = part.turn ? undefined : part.kind === "text" ? part.align : part.kind === "line" && part.w >= part.h ? (besideText(part, "left") ? "left" : besideText(part, "right") ? "right" : undefined) : undefined;
+    if (flows === "left") return right(part) <= margin.end ? "both" : "start";
+    if (flows === "right") return part.x <= margin.start ? "both" : "end";
+    return even ? "middle" : nearest;
+  };
+}
+
+/** Shares extra height out between the rows of a design. Large gaps take more of it than small ones, so groups stay together. */
+function sharedOut(design: Design, extra: number, tall: (part: Part) => boolean): (part: Part) => number {
+  const rows: { from: number; to: number }[] = [];
+  for (const part of design.parts.filter((one) => !tall(one)).toSorted((a, b) => a.y - b.y)) {
+    const last = rows[rows.length - 1];
+    if (last && part.y < last.to + 0.05) last.to = Math.max(last.to, part.y + part.h);
+    else rows.push({ from: part.y, to: part.y + part.h });
+  }
+  const gaps = [...rows, { from: design.h, to: design.h }].map((row, index) => Math.max(0, row.from - (index ? rows[index - 1].to : 0)) ** 2);
+  const all = gaps.reduce((sum, gap) => sum + gap, 0);
+  let shift = 0;
+  const shifts = rows.map((_, index) => {
+    shift += all ? (gaps[index] / all) * extra : 0;
+    return shift;
+  });
+  return (part) => shifts[rows.findIndex((row) => part.y >= row.from - 0.01 && part.y <= row.to + 0.01)] ?? 0;
+}
+
+/**
+ * Fits a design to another label. Letters and codes keep their proportions. What stood
+ * at a margin stays there, and bands and frames follow the edges.
+ */
 export function resize(design: Design, w: number, h: number): Design {
-  if (Math.abs(design.w - w) < 0.05 && Math.abs(design.h - h) < 0.05) return { ...design, w, h };
+  if (!design.parts.length || (Math.abs(design.w - w) < 0.05 && Math.abs(design.h - h) < 0.05)) return { ...design, w, h };
   const scale = Math.min(w / design.w, h / design.h);
-  const dx = (w - design.w * scale) / 2;
-  const dy = (h - design.h * scale) / 2;
-  const [stretchX, stretchY] = [w / design.w, h / design.h];
+  const holds = holdsOf(design);
+  const tall = (part: Part) => (part.kind === "box" || part.kind === "line") && part.h >= design.h * 0.8;
+  const down = sharedOut(design, h - design.h * scale, tall);
   return {
     ...design,
     w,
     h,
     parts: design.parts.map((part) => {
-      // Bands and frames that reach the edges follow the edges. The rest keeps its shape.
-      const wide = part.kind !== "code" && part.kind !== "picture" && part.w >= design.w * 0.8;
-      const tall = part.kind !== "code" && part.kind !== "picture" && part.kind !== "text" && part.h >= design.h * 0.8;
-      const box = {
-        x: wide ? part.x * stretchX : part.x * scale + dx,
-        w: wide ? part.w * stretchX : part.w * scale,
-        y: tall ? part.y * stretchY : part.y * scale + dy,
-        h: tall ? part.h * stretchY : part.h * scale,
-      };
-      // A band at an edge of the old label stays at that edge.
-      if (part.kind === "box" && !tall) {
-        if (part.y <= 0.05) box.y = 0;
-        else if (part.y + part.h >= design.h - 0.05) box.y = h - box.h;
-      }
-      if (part.kind === "box" && !wide) {
-        if (part.x <= 0.05) box.x = 0;
-        else if (part.x + part.w >= design.w - 0.05) box.x = w - box.w;
-      }
+      const [left, right, below] = [part.x * scale, (design.w - part.x - part.w) * scale, (design.h - part.y - part.h) * scale];
+      const hold = holds(part);
+      const box = { x: left, y: part.y * scale + down(part), w: part.w * scale, h: part.h * scale };
+      if (hold === "both") box.w = w - left - right;
+      if (hold === "end") box.x = w - right - box.w;
+      if (hold === "middle") box.x = (w - box.w + left - right) / 2;
+      if (tall(part)) [box.y, box.h] = [part.y * scale, h - part.y * scale - below];
       if (part.kind === "text") return { ...part, ...box, size: Math.max(3, Math.round(part.size * scale * 2) / 2) };
       if (part.kind === "box") return { ...part, ...box, thick: part.thick * scale, round: part.round * scale };
       if (part.kind === "line") return part.w >= part.h ? { ...part, ...box, h: part.h } : { ...part, ...box, w: part.w };
@@ -175,7 +210,7 @@ export const mirrored = (design: Design): Design => ({
 });
 
 /** Every text of a design that can hold columns. */
-export const textsOf = (design: Design): string[] => design.parts.flatMap((part) => (part.kind === "text" || part.kind === "code" ? [part.text] : part.kind === "picture" && part.from ? [`{${part.from}}`] : []));
+const textsOf = (design: Design): string[] => design.parts.flatMap((part) => (part.kind === "text" || part.kind === "code" ? [part.text] : part.kind === "picture" && part.from ? [`{${part.from}}`] : []));
 export const columnsOf = (design: Design): string[] => fieldsOf(textsOf(design).join("\n")).filter((name) => name !== numberField);
 
 const inTexts = (design: Design, how: (text: string) => string): Design => ({

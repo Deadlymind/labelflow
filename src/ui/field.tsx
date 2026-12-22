@@ -83,7 +83,7 @@ export function SliderField({ label, value, onChange, min, max, step = 1 }: { la
   );
 }
 
-export type Option<T> = { value: T; label: string; icon?: ReactNode; /** A name nobody translates. */ plain?: boolean };
+type Option<T> = { value: T; label: string; icon?: ReactNode; /** A name nobody translates. */ plain?: boolean };
 /** A few choices side by side, one of them on. */
 export function Choice<T extends string | number>({ legend, value, options, onChange, quiet, className = "" }: { legend: string; value: T | null; options: readonly Option<T>[]; onChange: (value: T) => void; /** Read the legend out, but do not show it. */ quiet?: boolean; className?: string }) {
   const name = useId();

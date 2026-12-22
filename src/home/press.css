@@ -211,4 +211,8 @@
     --reach: 36;
     --head-at: 67%;
   }
+  /* The headline lies on the upper end of the case. */
+  .press-case span {
+    display: none;
+  }
 }

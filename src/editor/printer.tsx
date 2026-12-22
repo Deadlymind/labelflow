@@ -60,7 +60,7 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
         t("Measure from the left and from the upper edge of the paper to the cross."),
         t("Then measure both lines, and type the four numbers into LabelFlow."),
       ];
-      save(await makeTestSheet(stock, { title, lines }, language), fileName(title, "pdf"), { next: [] });
+      save(await makeTestSheet(stock, { title, lines }, language), fileName(title.replace(/[\u2066\u2069]/g, ""), "pdf"), { next: [] });
     } catch (error) {
       toast.error(reasonOf(error, "The test sheet could not be made. Close other tabs and try again."), { id: "saved" });
     } finally {

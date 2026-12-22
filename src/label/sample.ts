@@ -22,7 +22,7 @@ const weights = ["250 g", "340 g", "250 g", "125 g", "250 g", "340 g", "250 g", 
 /** Article numbers from the range that shops use inside their own walls, so they belong to nobody. */
 const codes = ["2000000000015", "2000000000022", "2000000000039", "2000000000046", "2000000000053", "2000000000060", "2000000000077", "2000000000084", "2000000000091", "2000000000107", "2000000000114", "2000000000121"];
 
-export const sampleColumns = ["Name", "Jam", "Award", "Weight", "Code"] as const;
+const sampleColumns = ["Name", "Jam", "Award", "Weight", "Code"] as const;
 
 /** The sample in the language of the page. */
 export function sampleTable(): Table {

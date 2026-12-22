@@ -6,7 +6,7 @@ import { useSize } from "@/ui/use-size";
 import { bent, endOf, outline, radius, turned } from "./roll";
 import "./press.css";
 
-export type Printed = { id: number; cells: readonly string[]; number: string };
+type Printed = { id: number; cells: readonly string[]; number: string };
 
 const useDrawing = typeof window === "undefined" ? useEffect : useLayoutEffect;
 /** Lengths on the machine, in mm: the strip, the gap between two labels, the first label edge. */

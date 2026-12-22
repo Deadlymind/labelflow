@@ -46,6 +46,7 @@
   gap: 28px 40px;
 }
 .sizes-lists .btn {
+  align-self: start;
   justify-self: start;
 }
 .sizes h3 {

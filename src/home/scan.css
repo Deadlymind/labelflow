@@ -134,6 +134,12 @@
   color: #fff;
 }
 @media (max-width: 620px) {
+  .scan-verdict {
+    justify-content: flex-start;
+  }
+  .scan-verdict > p {
+    flex: 1;
+  }
   .scan-field.qr {
     flex-direction: column;
     align-items: stretch;

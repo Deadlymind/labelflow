@@ -32,7 +32,7 @@ export type Project = {
   unique: boolean;
 };
 
-export type Paper = "a4" | "letter";
+type Paper = "a4" | "letter";
 /** Most of the world prints on A4. North America and a few others do not. */
 export function usualPaper(): Paper {
   if (typeof navigator === "undefined") return "a4";
@@ -76,7 +76,7 @@ export type Plan = {
 /** The design at the size of the sheet. A design is kept as it was last drawn, so trying other sheets and coming back changes nothing. */
 export const designOf = ({ design, stock }: Pick<Project, "design" | "stock">): Design => (typeof design === "string" ? template(design, stock) : resize(design, stock.w, stock.h));
 export const tableOf = (project: Pick<Project, "table">): Table => project.table ?? sampleTable();
-export const orderOf = ({ query, sort, reverse, unique }: Pick<Project, "query" | "sort" | "reverse" | "unique">, columns: readonly string[]): Order => {
+const orderOf = ({ query, sort, reverse, unique }: Pick<Project, "query" | "sort" | "reverse" | "unique">, columns: readonly string[]): Order => {
   const at = sort === null ? -1 : columns.indexOf(sort);
   return { query, sort: at < 0 ? null : at, reverse, unique };
 };

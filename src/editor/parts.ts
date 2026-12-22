@@ -16,6 +16,7 @@ export const tools: Record<Tool, { name: string; icon: LucideIcon }> = {
   box: { name: "Box", icon: Square },
 };
 export const toolOf = (part: Part): Tool => (part.kind === "code" ? (part.code === "qr" ? "qr" : "bars") : part.kind);
+export const nameOf = (part: Part): string => tools[toolOf(part)].name;
 
 const ink = "#1e1808";
 const bound = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -68,7 +69,7 @@ export function newPart(tool: Tool, { design, table, at, column, text, picture }
   }
   if (tool === "picture") {
     const [w, h] = picture ? [picture.w, picture.h] : [1, 1];
-    const scale = Math.min((design.w * 0.5) / w, (design.h * 0.6) / h);
+    const scale = Math.min((design.w * 0.42) / w, (design.h * 0.42) / h);
     return { ...box(w * scale, h * scale), kind: "picture", picture: picture?.id ?? "", fit: "contain", ...(column === undefined ? {} : { from: column }) };
   }
   if (tool === "line") return { ...box(design.w * 0.6, 0.5), kind: "line", colour: ink, dash: "solid" };

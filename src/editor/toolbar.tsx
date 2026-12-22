@@ -1,8 +1,8 @@
 "use client";
-import { ChevronDown, Download, Ellipsis, FileDown, FolderOpen, Redo2, RotateCcw, Undo2, X } from "lucide-react";
+import { ChevronDown, Download, Ellipsis, FileDown, FolderOpen, History, Redo2, RotateCcw, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/i18n";
-import { type Draft, fileName, type History, SendMenu } from "@/kit";
+import { type Draft, fileName, type History as Steps, SendMenu } from "@/kit";
 import { Menu, MenuItem } from "@/ui/menu";
 import type { Tab } from "./bench";
 import type { Project } from "./project";
@@ -12,7 +12,7 @@ type Props = {
   title: string;
   name: string;
   onName: (name: string) => void;
-  doc: History<Project>;
+  doc: Steps<Project>;
   draft: Draft;
   /** Something was changed, so there is something to keep. */
   worth: boolean;
@@ -57,6 +57,7 @@ function PdfName({ title, name, onName }: { title: string; name: string; onName:
       <input
         aria-label={t("Name of the PDF")}
         title={t("Name of the PDF")}
+        dir="auto"
         autoComplete="off"
         spellCheck={false}
         maxLength={120}
@@ -82,8 +83,8 @@ function PdfName({ title, name, onName }: { title: string; name: string; onName:
   );
 }
 
-type MoreProps = { onOpen: () => void; onFile: () => void; onNew: () => void; sheets: number; onSheet: () => void; busy: boolean };
-export function MoreMenu({ onOpen, onFile, onNew, sheets, onSheet, busy }: MoreProps) {
+type MoreProps = { onOpen: () => void; onFile: () => void; /** Only while there is some. */ onEarlier?: () => void; onNew: () => void; sheets: number; onSheet: () => void; busy: boolean };
+export function MoreMenu({ onOpen, onFile, onEarlier, onNew, sheets, onSheet, busy }: MoreProps) {
   return (
     <Menu className="icon-button bar-more" side="end" name={t("More")} button={<Ellipsis size={22} aria-hidden="true" />}>
       {sheets > 1 && (
@@ -97,6 +98,11 @@ export function MoreMenu({ onOpen, onFile, onNew, sheets, onSheet, busy }: MoreP
       <MenuItem icon={<FileDown size={18} />} onClick={onFile}>
         Save the work as a file
       </MenuItem>
+      {onEarlier && (
+        <MenuItem icon={<History size={18} />} onClick={onEarlier}>
+          Open your earlier work
+        </MenuItem>
+      )}
       <hr />
       <MenuItem icon={<RotateCcw size={18} />} onClick={onNew}>
         Start again with the sample

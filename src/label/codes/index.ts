@@ -10,7 +10,7 @@ export { type Grid, type Level, levels, quietZone, runsOf, survives } from "./qr
 export type CodeKind = "code128" | "ean13" | "qr";
 export const codeNames: Record<CodeKind, string> = { code128: "Code 128", ean13: "EAN-13", qr: "QR" };
 
-export type Code = { kind: "bars"; bars: Bars; text: string } | { kind: "grid"; grid: Grid; text: string };
+type Code = { kind: "bars"; bars: Bars; text: string } | { kind: "grid"; grid: Grid; text: string };
 
 /** What stops this text from becoming a code, or undefined. Quick enough to ask for every row of a table. */
 export function problemOf(kind: CodeKind, text: string, level: Level = "M"): Problem | undefined {

@@ -10,7 +10,7 @@ import { useSize } from "@/ui/use-size";
 import { figure, measure } from "@/ui/words";
 import "./stage.css";
 
-export type Shown = { cells: readonly string[]; number: string };
+type Shown = { cells: readonly string[]; number: string };
 /** Lets the rest of the editor find a place on the label, for things that are dropped there. */
 export type StageHandle = { placeAt: (x: number, y: number) => { x: number; y: number } | undefined };
 

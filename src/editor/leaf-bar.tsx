@@ -1,9 +1,9 @@
 "use client";
 import { ChevronLeft, ChevronRight, CircleCheck, Loader, Maximize, Minus, Plus, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
 import { Menu } from "@/ui/menu";
-import { explain, figure } from "@/ui/words";
+import { explain } from "@/ui/words";
 import type { Checks, Found } from "./use-checks";
 
 /** Millimetres to pixels at the size paper has in the hand, by the rule of the web. */
@@ -47,7 +47,7 @@ export function Leaf({ at, count, kind, onGo }: LeafProps) {
           if (event.key === "Escape") setTyped(null);
         }}
       />
-      <span className="leaf-of">{t("of {count}", { count: figure(count) })}</span>
+      <span className="leaf-of">{t("of {count}", { count })}</span>
       <button type="button" className="leaf-step" aria-label={on} title={on} disabled={at < 0 || at >= count - 1} onClick={() => onGo(at + 1)}>
         <ChevronRight className="flip" size={26} aria-hidden="true" />
       </button>
@@ -55,23 +55,41 @@ export function Leaf({ at, count, kind, onGo }: LeafProps) {
   );
 }
 
+/** True once something has gone on for longer than anybody would overlook. */
+function useLate(on: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const timer = window.setTimeout(() => setLate(true), 700);
+    return () => {
+      window.clearTimeout(timer);
+      setLate(false);
+    };
+  }, [on]);
+  return on && late;
+}
+
 /** Whether everything can be printed, and what to look at if not. */
 export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Checks; /** Columns the design asks for in vain. */ missing: readonly { part: string; name: string }[]; count: number; onShow: (found: Found) => void; onPart: (part: string) => void }) {
+  const late = useLate(checks.busy);
   if (!count) return null;
-  if (checks.busy && !missing.length)
+  // A short check changes nothing on screen until its result is there.
+  if ((late || !checks.count) && !missing.length)
     return (
       <p className="verdict" role="status">
         <Loader className="turns" size={19} aria-hidden="true" />
         <span>Checking the labels…</span>
       </p>
     );
-  if (!checks.labels && !missing.length)
+  if (!checks.labels && !missing.length) {
+    const good = plural(checks.count, "{count} label is ready", "All {count} labels are ready");
     return (
-      <p className="verdict" role="status" data-good="">
+      <p className="verdict" role="status" title={good}>
         <CircleCheck size={20} aria-hidden="true" />
-        <span>{plural(count, "{count} label is ready", "All {count} labels are ready")}</span>
+        <span>{good}</span>
       </p>
     );
+  }
   const rest = checks.labels - new Set(checks.list.map((found) => found.row)).size;
   return (
     <Menu
@@ -114,7 +132,7 @@ export function Zoom({ scale, zoom, onZoom }: { /** Pixels on screen for each mi
       <button type="button" className="icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 1.001} onClick={() => onZoom(zoom / 1.25)}>
         <Minus size={18} aria-hidden="true" />
       </button>
-      <span translate="no" title={t("Compared with the real size")}>
+      <span translate="no" dir="ltr" title={t("Compared with the real size")}>
         {scale ? `${Math.round((scale / real) * 100)} %` : ""}
       </span>
       <button type="button" className="icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={zoom >= 7.9} onClick={() => onZoom(zoom * 1.25)}>

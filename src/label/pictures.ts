@@ -38,11 +38,10 @@ const plainName = (name: string) =>
 /** A picture by its own name, or by the name of its file. */
 export const pictureOf = (key: string): Loaded | undefined => byId.get(key) ?? (key.trim() ? byName.get(plainName(key)) : undefined);
 export const hasPicture = (key: string): boolean => pictureOf(key) !== undefined;
-export const allPictures = (): readonly Picture[] => [...byId.values()];
 
 /** 300 dots per inch on a label 25 cm long. More would only make the PDF heavy. */
 const longest = 3000;
-export const mostBytes = 40 * 1024 * 1024;
+const mostBytes = 40 * 1024 * 1024;
 
 async function shrink(blob: Blob): Promise<{ image: ImageBitmap; blob: Blob }> {
   const drawn = blob.type === "image/svg+xml" ? await drawSvg(blob) : await createImageBitmap(blob);

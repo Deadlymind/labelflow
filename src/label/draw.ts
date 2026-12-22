@@ -7,7 +7,7 @@ import { compile, type Filled, missingFields } from "./fields";
 import type { Problem } from "./problem";
 import { type Measure, readsLeftwards, setText } from "./text";
 
-export type Lettering = { font: FontId; weight: number; colour: string };
+type Lettering = { font: FontId; weight: number; colour: string };
 /** Something that can draw: a canvas on the screen, or a page of a PDF. */
 export type Pen = {
   /** Many rectangles as one shape, such as the bars of a code. */
@@ -40,7 +40,7 @@ export type Values = { cells: readonly string[]; number: string };
 export const textIn = (ready: Ready, part: Part, { cells, number }: Values): string => (ready.texts.get(part.id) ?? nothing)(cells, number);
 
 /** Text gets no smaller than this. Below it, no printer keeps the letters apart. */
-export const smallestType = 4 * point;
+const smallestType = 4 * point;
 
 /** The size of the contents of a part, before it is turned. */
 const inner = (part: Part) => (part.turn === 90 || part.turn === 270 ? { w: part.h, h: part.w } : { w: part.w, h: part.h });

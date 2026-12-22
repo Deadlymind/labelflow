@@ -33,6 +33,7 @@ export function Menu({ button, name, className = "", disabled, side = "start", c
     const left = (side === "end") === rtl() ? box.left : box.right - width;
     menu.style.top = `${Math.min(window.innerHeight - height - 8, Math.max(8, below ? box.bottom + 6 : box.top - 6 - height))}px`;
     menu.style.left = `${Math.min(Math.max(8, left), window.innerWidth - width - 8)}px`;
+    menu.style.visibility = "";
   };
   return (
     <>
@@ -47,7 +48,10 @@ export function Menu({ button, name, className = "", disabled, side = "start", c
         popover="auto"
         className="menu"
         onBeforeToggle={(event) => {
-          if (event.newState === "open") setOpen(true);
+          if (event.newState !== "open") return;
+          // It has no size before it is open, so it stays unseen until it has found its place.
+          event.currentTarget.style.visibility = "hidden";
+          setOpen(true);
         }}
         onToggle={(event) => {
           if (event.newState !== "open") {

@@ -53,7 +53,11 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
+  text-align: left;
   text-overflow: ellipsis;
+}
+[dir="rtl"] .pdf-name input {
+  text-align: right;
 }
 .pdf-name input:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -287,6 +291,11 @@
   background: #1e1808;
   color: #fff6e0;
   font-weight: 600;
+}
+.stage-note[data-middle] {
+  top: 14px;
+  height: fit-content;
+  margin-block: auto;
 }
 .stage-note p:only-child {
   padding-inline-end: 6px;
@@ -642,8 +651,14 @@
     min-height: 52px;
   }
   .press-main {
+    padding-block: 4px;
     padding-inline: 10px;
     font-size: 17px;
+    line-height: 1.2;
+  }
+  :is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .press-button .press-main {
+    font-size: 16px;
+    line-height: 1.3 !important;
   }
   .press-more {
     display: none;
@@ -667,13 +682,12 @@
     bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 480px), (min-width: 861px) and (max-width: 1080px) {
   .verdict-bad {
     padding-inline: 9px;
     font-size: 14.5px;
   }
-  .verdict[data-good] span,
-  .verdict:not(.verdict-bad):not([data-good]) span {
+  .verdict:not(.verdict-bad) span {
     position: absolute;
     width: 1px;
     height: 1px;

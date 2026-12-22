@@ -3,7 +3,7 @@
   position: relative;
   min-height: 0;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   background: var(--ground);
 }
 .sheet-stage[data-zoomed] {
@@ -24,17 +24,17 @@
 .sheet-page[data-plain] {
   background: #ffffff;
 }
-/* More sheets lie underneath. */
-.sheet-page[data-more]::before {
-  content: "";
+/* The sheets before and after it wait on both sides, like the labels on the roll. */
+.sheet-beside {
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  translate: 9px 9px;
-  background: var(--groove);
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.5;
+  transition: opacity 0.14s;
 }
-.sheet-room {
-  isolation: isolate;
+.sheet-beside:is(:hover, :focus-visible) {
+  opacity: 1;
 }
 .sheet-page canvas {
   position: absolute;

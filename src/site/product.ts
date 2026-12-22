@@ -1,8 +1,9 @@
 export const product = {
   name: "LabelFlow",
   id: "labelflow",
-  headline: "Print personalized labels, badges and certificates in bulk.",
-  guide: "Import a spreadsheet, place columns into the design and download individual sheets together as a PDF.",
+  headline: "Print labels, badges and certificates in bulk.",
+  /** The first words on the home page. */
+  guide: "Open a spreadsheet, design one label and print the rest: names, prices, barcodes and QR codes, on sheets or on a roll.",
   url: "https://labelflow.deadlymind.com",
   source: "https://github.com/Deadlymind/labelflow",
 } as const;
@@ -15,13 +16,13 @@ export const pages = [
   { href: "/privacy/", title: "Privacy" },
 ] as const;
 
-export function pageMetadata(path: string, label: string) {
+export function pageMetadata(path: string, label: string, description: string = product.guide) {
   const title = `${label} · ${product.name}`;
   return {
     title,
-    description: product.guide,
+    description,
     alternates: { canonical: path },
-    openGraph: { title, description: product.guide, url: path, siteName: product.name, images: [card] },
+    openGraph: { title, description, url: path, siteName: product.name, images: [card] },
     twitter: { card: "summary_large_image" as const, images: [card.url] },
   };
 }

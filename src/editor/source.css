@@ -117,6 +117,48 @@
   width: 40px;
   padding: 0;
 }
+@media (max-width: 620px) {
+  /* Searching gets the room. The rest is one sign wide. */
+  .source-bar {
+    gap: 4px;
+    padding-inline: 14px 6px;
+  }
+  .source-name {
+    flex: none;
+    max-width: 32%;
+  }
+  .source-name h2,
+  .bar-paste {
+    display: none;
+  }
+  .bar-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .bar-search input,
+  .bar-select {
+    height: 44px;
+  }
+  .bar-search > svg {
+    top: 13px;
+  }
+  .bar-search button {
+    width: 36px;
+    height: 36px;
+  }
+  .bar-button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .bar-button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .turns {
   flex: none;
   animation: turns 1.1s linear infinite;

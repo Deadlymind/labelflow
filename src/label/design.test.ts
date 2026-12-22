@@ -62,8 +62,37 @@ describe("designs", () => {
     const badge = resize(template("badge"), 120, 66.25);
     expect(at(badge, "band")).toMatchObject({ x: 0, y: 0, w: 120 });
     const small = resize(design, design.w / 2, design.h / 2);
-    expect(at(small, "code")).toMatchObject({ w: 26, h: 7.3 });
-    expect(at(small, "name")).toMatchObject({ size: 31.5 });
+    expect(at(small, "code")).toMatchObject({ w: 26, h: 7.1 });
+    expect(at(small, "name")).toMatchObject({ size: 30 });
+  });
+
+  it("keep one margin for everything on a wider label", () => {
+    const wide = resize(design, 101.6, 50.8);
+    const left = (id: string) => Number(at(wide, id)?.x.toFixed(2));
+    const right = (id: string) => Number(((at(wide, id)?.x ?? 0) + (at(wide, id)?.w ?? 0)).toFixed(2));
+    expect(["event", "rule", "name", "jam", "code"].map(left)).toEqual([4.46, 4.46, 4.46, 4.46, 4.46]);
+    expect(["number", "rule", "name", "jam", "patch"].map(right)).toEqual([97.14, 97.14, 97.14, 97.14, 97.14]);
+    // The words beside a QR code stay beside it, and get the room that is free.
+    const tag = resize(template("inventory"), 101.6, 33.9);
+    expect([at(tag, "number")?.x, at(tag, "rule")?.x, at(tag, "name")?.x]).toEqual([34, 34, 34]);
+    expect(at(tag, "rule")?.w).toBeCloseTo(101.6 - 34 - 3.5, 5);
+    // What stands in the middle stays in the middle.
+    const jar = resize(template("jar"), 120, 72);
+    for (const part of jar.parts) expect(part.x + part.w / 2).toBeCloseTo(60, 5);
+  });
+
+  it("share out the height of a taller label and leave words on their band", () => {
+    const badge = resize(template("badge"), 93, 120);
+    expect(at(badge, "band")).toMatchObject({ y: 0, h: 17 });
+    expect(at(badge, "event")).toMatchObject({ y: 0, h: 17 });
+    const tall = resize(design, 99.1, 99.1);
+    const order = ["event", "rule", "name", "jam", "code"].map((id) => at(tall, id)?.y ?? 0);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(at(tall, "number")?.y).toBe(at(tall, "event")?.y);
+    expect(at(tall, "patch")?.y).toBe(at(tall, "code")?.y);
+    expect((at(tall, "code")?.y ?? 0) + 14.2).toBeLessThan(99.1 - 3.5);
+    const certificate = resize(template("certificate"), 210, 297);
+    expect(at(certificate, "frame")).toMatchObject({ x: expect.closeTo(7.78, 1), y: expect.closeTo(7.78, 1), h: expect.closeTo(297 - 2 * 7.78, 1) });
   });
 
   it("swap sides for right-to-left languages, and back again", () => {
@@ -86,7 +115,7 @@ describe("designs", () => {
   it("line up one part with the label and several with each other", () => {
     expect(at(line(design, new Set(["code"]), "centre"), "code")?.x).toBeCloseTo((99.1 - 52) / 2, 5);
     const both = line(design, new Set(["code", "patch"]), "bottom");
-    expect(at(both, "patch")?.y).toBeCloseTo(38.8, 5);
+    expect(at(both, "patch")?.y).toBeCloseTo(39.6, 5);
   });
 
   it("gives three parts the same gaps", () => {

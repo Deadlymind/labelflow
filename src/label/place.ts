@@ -13,7 +13,7 @@ export function copiesIn(cell: string): number {
   return Number.isFinite(count) && count >= 0 ? Math.min(1000, Math.floor(count)) : 1;
 }
 
-export const mostLabels = 20_000;
+const mostLabels = 20_000;
 /** Every label in the order it is printed. `column` holds the number of copies for each row, if there is one. */
 export function jobsFor(rows: readonly Row[], copies: number, column: number | null): Job[] {
   const jobs: Job[] = [];
@@ -32,7 +32,7 @@ export function freePlaces(stock: Stock, used: readonly number[]): number[] {
   return free.length ? free : Array.from({ length: placesOn(stock) }, (_, place) => place);
 }
 
-export type Spot = { sheet: number; place: number };
+type Spot = { sheet: number; place: number };
 export function spotOf(index: number, stock: Stock, free: readonly number[]): Spot {
   if (index < free.length) return { sheet: 0, place: free[index] };
   const rest = index - free.length;

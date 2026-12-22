@@ -13,7 +13,7 @@ import { Card } from "./part-cards";
 import { paperOf } from "./project";
 
 /** "21 per page, 63.5 × 38.1 mm (L7160)" */
-export function describe(stock: Stock): string {
+function describe(stock: Stock): string {
   const size = measure(stock.w, stock.h);
   if (stock.name) return `${stock.name}, ${size}`;
   if (stock.kind === "roll") return size;

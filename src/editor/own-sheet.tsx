@@ -47,7 +47,7 @@ function formOf(stock: Stock): Form {
   };
 }
 
-export function stockFrom(form: Form, id: string): Stock {
+function stockFrom(form: Form, id: string): Stock {
   const page = { w: form.pageW, h: form.pageH };
   const name = form.name.trim() || t("My sheet");
   if (form.kind === "roll") return { id, name, kind: "roll", page: { w: form.w, h: form.h }, cols: 1, rows: 1, w: form.w, h: form.h, round: form.round, left: 0, top: 0, across: form.w, down: form.h };

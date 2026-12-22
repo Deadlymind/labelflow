@@ -101,6 +101,14 @@ export function useProject() {
   const [touched, setTouched] = useState(false);
   const worth = touched || doc.canUndo;
   const [opening, setOpening] = useState(false);
+  /** Work that was open when something else arrived from the home page. It waits on a shelf of its own. */
+  const [earlier, setEarlier] = useState(false);
+  useEffect(() => {
+    readKey<Kept>(shelves.earlier).then(
+      (kept) => setEarlier((known) => known || kept !== undefined),
+      () => undefined,
+    );
+  }, []);
   const came = useRef<"parcel" | "nothing" | undefined>(undefined);
   useEffect(() => {
     if (came.current) return;
@@ -129,7 +137,10 @@ export function useProject() {
         const list = await readKey<Picture[]>(shelves.pictures).catch(() => undefined);
         const kept: Kept = { project: data, pictures: Array.isArray(list) ? list : [] };
         if (came.current === "parcel") {
-          await writeKey(shelves.earlier, kept).catch(() => undefined);
+          await writeKey(shelves.earlier, kept).then(
+            () => setEarlier(true),
+            () => undefined,
+          );
           toast.info(t("Your earlier work is still here."), { id: "earlier", duration: 15_000, action: { label: t("Open it"), onClick: () => void bringBack(kept) } });
         } else {
           await restorePictures(kept.pictures);
@@ -172,9 +183,14 @@ export function useProject() {
     whole: (): Kept => ({ project: { ...own(project), query: "" }, pictures }),
     bringBack,
     startOver: () => set(newProject("product", paperOf(project.stock))),
+    earlier,
     openEarlier: async () => {
       const kept = await readKey<Kept>(shelves.earlier).catch(() => undefined);
-      if (!kept || !(await bringBack(kept))) toast.info(t("There is no earlier work in this browser."));
+      if (kept && (await bringBack(kept))) toast.success(t("Your earlier work is open again."), { id: "opened", action: { label: t("Undo"), onClick: doc.undo } });
+      else {
+        setEarlier(false);
+        toast.info(t("There is no earlier work in this browser."), { id: "opened" });
+      }
     },
   };
 }

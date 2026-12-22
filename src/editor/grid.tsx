@@ -1,7 +1,7 @@
 "use client";
 import { ArrowDownAZ, ArrowDownZA, ArrowUpDown, ChevronDown, CopyPlus, EllipsisVertical, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { t } from "@/i18n";
+import { rtl, t } from "@/i18n";
 import type { Order, Row, Table } from "@/label/table";
 import { Menu, MenuItem } from "@/ui/menu";
 import { useMedia } from "@/ui/use-media";
@@ -42,7 +42,7 @@ type Props = {
 };
 
 /** Room for a text in the table face, in pixels. */
-const widthOf = (text: string) => [...text.slice(0, 40)].reduce((sum, sign) => sum + (sign > "\u2e7f" ? 16 : 8.3), 0);
+const widthOf = (text: string) => [...text.slice(0, 40)].reduce((sum, sign) => sum + (sign > "\u2e7f" ? 16.5 : /[\dA-ZmwÀ-Þ@%&€£]/.test(sign) ? 10 : 8.3), 0);
 
 /** The table behind the labels. Only the rows in sight are in the page, so five thousand scroll like fifty. */
 export const Grid = memo(function Grid({ table, rows, order, copies, marks, focus, typing, onTyping, onFocus, onCell, onPaste, onSwitch, onAddRow, onRemoveRow, onAddColumn, onRename, onSort, onPlace, onCopies, onRemoveColumn, onCarry }: Props) {
@@ -148,11 +148,13 @@ export const Grid = memo(function Grid({ table, rows, order, copies, marks, focu
       if (writing && field instanceof HTMLTextAreaElement) return;
       down = event.key === "ArrowUp" ? -1 : 1;
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      // In a page written from right to left, the next column is on the left.
-      on = (event.key === "ArrowRight") !== (getComputedStyle(field).direction === "rtl") ? 1 : -1;
+      // In a page written from right to left, the next column is on the left. The words in the cell may run the other way.
+      const right = event.key === "ArrowRight";
+      on = right !== rtl() ? 1 : -1;
       // The cursor leaves the cell only from its ends.
       const whole = field.selectionStart === 0 && field.selectionEnd === field.value.length;
-      if (!whole && (on > 0 ? field.selectionStart !== field.value.length : field.selectionEnd !== 0)) return;
+      const end = right !== (getComputedStyle(field).direction === "rtl") ? field.selectionStart === field.value.length : field.selectionEnd === 0;
+      if (!whole && !end) return;
     } else return;
     if (go(index + down, column + on)) {
       event.preventDefault();
@@ -258,6 +260,7 @@ export const Grid = memo(function Grid({ table, rows, order, copies, marks, focu
                   const field = {
                     "data-cell": `${row.id}:${column}`,
                     value: cell,
+                    dir: "auto",
                     spellCheck: false,
                     autoComplete: "off",
                     tabIndex: reachable.row === row.id && reachable.column === column ? 0 : -1,

@@ -150,6 +150,7 @@ test.describe("codes", () => {
     await shoot(page, "app-editor-findings");
     await page.getByRole("button", { name: /Rae Chen/ }).click();
     await expect(page.getByText("The last digit does not match: it should be 9.").first()).toBeVisible();
+    await page.waitForTimeout(350);
     await shoot(page, "app-editor-code-wrong");
     // The red button does not print rubbish without asking.
     await page.getByRole("button", { name: "Download PDF" }).click();
@@ -188,7 +189,12 @@ test.describe("sheets", () => {
     await shoot(page, "app-sheet-started");
     const whole = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     expect(readPdf(whole.bytes).pages).toBe(4);
-    await page.getByRole("button", { name: "Next sheet" }).click();
+    // The next sheet lies beside this one. A click brings it to the front.
+    await page.getByRole("button", { name: "Sheet 2", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Number of the sheet" })).toHaveValue("2");
+    await expect(page.getByRole("button", { name: "Sheet 1", exact: true })).toBeVisible();
+    await page.waitForTimeout(350);
+    await shoot(page, "app-sheet-second");
     await page.getByRole("button", { name: "Other downloads" }).click();
     const single = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
     expect(single.name).toBe("The little jam fair Sheet 2.pdf");
@@ -202,7 +208,7 @@ test.describe("sheets", () => {
     const dialog = page.getByRole("dialog", { name: "Your own sheet" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Cellar shelves");
     await dialog.getByRole("textbox", { name: "Labels side by side" }).fill("3");
-    await dialog.getByRole("textbox", { name: "Label width" }).fill("2.5 in");
+    await dialog.getByRole("textbox", { name: "Label width" }).fill("3 in");
     await expect(dialog.getByText("mm wider than the paper.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Use this sheet" })).toBeDisabled();
     await dialog.getByRole("textbox", { name: "Label width" }).fill("60");
@@ -275,6 +281,7 @@ test.describe("tables", () => {
     await cell(page, "Name", 12).focus();
     await expect(page.getByText("This row is switched off, so it is not printed.")).toBeVisible();
     await expect(page.locator(".source-name")).toContainText("11 of 12 rows are printed");
+    await page.waitForTimeout(350);
     await shoot(page, "app-table-off");
     await page.getByRole("button", { name: "Print it again" }).click();
     await expect(page.getByText("All 12 labels are ready")).toBeVisible();
@@ -290,7 +297,8 @@ test.describe("tables", () => {
     await dialog.getByRole("button", { name: "Use pasted data" }).click();
     await expect(cell(page, "Plant", 3)).toHaveValue("Sorrel");
     for (const [name, text, says] of [
-      ["empty.csv", "", "This table is empty."],
+      ["empty.csv", "", "empty.csv is empty."],
+      ["blank.csv", "\n\n", "This table is empty."],
       ["names-only.csv", "Name,City\n", "This table has column names but no rows yet."],
       ["broken.xlsx", "this is no workbook", "broken.xlsx"],
       ["odd.labelflow", "{}", "odd.labelflow is not a file from LabelFlow, or it is damaged."],
@@ -305,6 +313,7 @@ test.describe("tables", () => {
 
   test("pastes a block of cells and grows for it", async ({ page }) => {
     await openEditor(page);
+    await page.locator(".grid").evaluate((grid) => grid.scrollTo(0, grid.scrollHeight));
     await cell(page, "Weight", 12).focus();
     await page.evaluate(() => navigator.clipboard.writeText("1 kg\t2000000000121\textra\n2 kg\t2000000000138\tmore"));
     await page.keyboard.press("ControlOrMeta+v");
