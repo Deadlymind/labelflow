@@ -1,0 +1,199 @@
+.grid {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  /* What gets the focus must not end up under the names or the numbers. */
+  scroll-padding: calc(var(--row) + 4px) 20px 20px 100px;
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+.grid table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 16px;
+}
+.grid thead :is(th, td) {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  height: var(--row);
+  padding: 0;
+  border-bottom: 2px solid var(--ink);
+  background: var(--panel-tint);
+  text-align: start;
+}
+.grid thead td:first-child {
+  z-index: 4;
+  inset-inline-start: 0;
+}
+.grid-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--row);
+  padding-inline: 10px 8px;
+  font-size: 15.5px;
+  font-weight: 750;
+  text-align: start;
+}
+.grid-name > span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-name > svg {
+  flex: none;
+}
+.grid-name:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.grid-name:focus-visible {
+  outline-offset: -3px;
+}
+.grid-add {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: var(--row);
+}
+.grid-add:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.grid-add:focus-visible {
+  outline-offset: -3px;
+}
+.grid tbody :is(th, td) {
+  height: var(--row);
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.grid tbody td + td {
+  border-inline-start: 1px solid var(--line);
+}
+.grid tbody th {
+  position: sticky;
+  z-index: 2;
+  inset-inline-start: 0;
+  border-inline-end: 1.5px solid var(--edge);
+}
+.grid tbody th label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding-inline-start: 10px;
+  color: var(--panel-quiet);
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.grid tbody th input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.grid-more {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  color: inherit;
+}
+.grid-more:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.grid td > :is(input, textarea) {
+  display: block;
+  width: 100%;
+  height: calc(var(--row) - 1px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.grid td > textarea {
+  padding-block: 7px;
+  overflow: hidden;
+  resize: none;
+  line-height: 1.35;
+  white-space: pre;
+}
+.grid td > textarea:focus {
+  position: relative;
+  z-index: 2;
+  height: 96px;
+  overflow: auto;
+  background: var(--panel);
+  white-space: pre-wrap;
+}
+.grid td > :is(input, textarea):focus {
+  outline: 2.5px solid var(--ink);
+  outline-offset: -2.5px;
+}
+.grid tbody tr:hover :is(td, th) {
+  background: var(--panel-tint);
+}
+/* The row whose label lies in front. */
+.grid tbody tr[data-active] :is(td, th) {
+  background: var(--panel-tint);
+}
+.grid tbody tr[data-active] th {
+  background: var(--ink);
+}
+.grid tbody tr[data-active] th label,
+.grid tbody tr[data-active] th {
+  color: var(--panel);
+}
+.grid tbody tr[data-active] th input {
+  accent-color: var(--ground);
+}
+.grid tbody tr[data-off] td > :is(input, textarea) {
+  color: var(--panel-quiet);
+  text-decoration: line-through;
+}
+.grid tbody tr[data-mark] th::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 5px;
+  background: var(--red-text);
+}
+.grid tbody tr[data-mark="look"] th::before {
+  background: repeating-linear-gradient(var(--red-text) 0 4px, transparent 4px 8px);
+}
+.grid td > [aria-invalid="true"] {
+  background: var(--red-tint);
+}
+.grid-new {
+  position: sticky;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding-inline: 11px 16px;
+  font-weight: 650;
+}
+.grid-new:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.grid-new:focus-visible {
+  outline-offset: -3px;
+}

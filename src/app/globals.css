@@ -3,6 +3,7 @@
   --ground: #f2c36b;
   --liner: #f7d696;
   --groove: #d9a544;
+  --cut: #c98f2b;
   --ink: #1e1808;
   --quiet: #55410f;
   --panel: #ffffff;
@@ -44,6 +45,7 @@
   --ground: #211a0c;
   --liner: #4a3a17;
   --groove: #0f0b03;
+  --cut: #7a6330;
   --ink: #fbf0d6;
   --quiet: #d3bf93;
   --panel: #2d2411;
@@ -212,7 +214,7 @@ p {
   background: var(--label);
   color: #1e1808;
   border-radius: 0.09em;
-  outline: 1px solid var(--groove);
+  outline: 1px solid var(--cut);
   outline-offset: 3px;
 }
 

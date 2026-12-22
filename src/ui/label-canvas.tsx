@@ -45,7 +45,8 @@ export const LabelCanvas = memo(function LabelCanvas({ ready, cells, number, sca
     const context = millimetres(canvas.current, w, h, scale);
     if (context) drawLabel(canvasPen(context), ready, { cells, number }, ruler, leftwards);
   }, [ready, cells, number, scale, leftwards, w, h, fonts, pictures]);
-  return <canvas ref={canvas} className={className} style={{ width: "100%", aspectRatio: `${w} / ${h}` }} aria-hidden="true" />;
+  // The words on it are in the table, the inspector or next to it, so it needs no text of its own.
+  return <canvas ref={canvas} className={className} style={{ width: "100%", aspectRatio: `${w} / ${h}` }} role="presentation" />;
 });
 
 export type { Values };

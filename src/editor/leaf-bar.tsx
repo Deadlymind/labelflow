@@ -1,0 +1,130 @@
+"use client";
+import { ChevronLeft, ChevronRight, CircleCheck, Loader, Maximize, Minus, Plus, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { plural, t } from "@/i18n";
+import { Menu } from "@/ui/menu";
+import { explain, figure } from "@/ui/words";
+import type { Checks, Found } from "./use-checks";
+
+/** Millimetres to pixels at the size paper has in the hand, by the rule of the web. */
+const real = 96 / 25.4;
+
+type LeafProps = {
+  /** From 0. Below 0 when there is nothing to show. */
+  at: number;
+  count: number;
+  /** What is being leafed through. */
+  kind: "label" | "sheet";
+  onGo: (at: number) => void;
+};
+/** The running number of what lies in front, with arrows to leaf on. */
+export function Leaf({ at, count, kind, onGo }: LeafProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const go = (text: string) => {
+    const number = Number.parseInt(text, 10);
+    if (Number.isFinite(number) && count) onGo(Math.min(count, Math.max(1, number)) - 1);
+    setTyped(null);
+  };
+  const [back, on, name] = kind === "label" ? [t("Previous label"), t("Next label"), t("Number of the label")] : [t("Previous sheet"), t("Next sheet"), t("Number of the sheet")];
+  const shown = at < 0 ? "–" : String(at + 1);
+  return (
+    <div className="leaf" translate="no">
+      <button type="button" className="leaf-step" aria-label={back} title={back} disabled={at <= 0} onClick={() => onGo(at - 1)}>
+        <ChevronLeft className="flip" size={26} aria-hidden="true" />
+      </button>
+      <input
+        aria-label={name}
+        inputMode="numeric"
+        autoComplete="off"
+        value={typed ?? shown}
+        style={{ width: `${Math.max(1.4, Math.max((typed ?? shown).length, 1) * 0.56 + 0.5)}em` }}
+        disabled={count < 2}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setTyped(event.target.value.replace(/\D/g, "").slice(0, 5))}
+        onBlur={(event) => typed !== null && go(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") go(event.currentTarget.value);
+          if (event.key === "Escape") setTyped(null);
+        }}
+      />
+      <span className="leaf-of">{t("of {count}", { count: figure(count) })}</span>
+      <button type="button" className="leaf-step" aria-label={on} title={on} disabled={at < 0 || at >= count - 1} onClick={() => onGo(at + 1)}>
+        <ChevronRight className="flip" size={26} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** Whether everything can be printed, and what to look at if not. */
+export function Verdict({ checks, missing, count, onShow, onPart }: { checks: Checks; /** Columns the design asks for in vain. */ missing: readonly { part: string; name: string }[]; count: number; onShow: (found: Found) => void; onPart: (part: string) => void }) {
+  if (!count) return null;
+  if (checks.busy && !missing.length)
+    return (
+      <p className="verdict" role="status">
+        <Loader className="turns" size={19} aria-hidden="true" />
+        <span>Checking the labels…</span>
+      </p>
+    );
+  if (!checks.labels && !missing.length)
+    return (
+      <p className="verdict" role="status" data-good="">
+        <CircleCheck size={20} aria-hidden="true" />
+        <span>{plural(count, "{count} label is ready", "All {count} labels are ready")}</span>
+      </p>
+    );
+  const rest = checks.labels - new Set(checks.list.map((found) => found.row)).size;
+  return (
+    <Menu
+      className="verdict verdict-bad"
+      side="end"
+      button={
+        <>
+          <TriangleAlert size={19} aria-hidden="true" />
+          <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : t("A column is missing")}</span>
+        </>
+      }
+    >
+      <div className="findings">
+        {missing.map(({ part, name }) => (
+          <button key={part + name} type="button" className="menu-item" data-close="" onClick={() => onPart(part)}>
+            <span>
+              <strong>{t("The table has no column “{name}”.", { name })}</strong>
+              <small>{t("Choose another column for this part.")}</small>
+            </span>
+          </button>
+        ))}
+        {checks.list.map((found) => (
+          <button key={`${found.index} ${found.finding.part} ${found.finding.text}`} type="button" className="menu-item" data-close="" onClick={() => onShow(found)}>
+            <b translate="no">{found.index + 1}</b>
+            <span>
+              <strong data-user-content="">{found.name || t("Empty row")}</strong>
+              <small>{explain(found.finding)}</small>
+            </span>
+          </button>
+        ))}
+        {rest > 0 && <p>{plural(rest, "And {count} more label.", "And {count} more labels.")}</p>}
+      </div>
+    </Menu>
+  );
+}
+
+export function Zoom({ scale, zoom, onZoom }: { /** Pixels on screen for each millimetre. */ scale: number; zoom: number; onZoom: (zoom: number) => void }) {
+  return (
+    <div className="zoom">
+      <button type="button" className="icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 1.001} onClick={() => onZoom(zoom / 1.25)}>
+        <Minus size={18} aria-hidden="true" />
+      </button>
+      <span translate="no" title={t("Compared with the real size")}>
+        {scale ? `${Math.round((scale / real) * 100)} %` : ""}
+      </span>
+      <button type="button" className="icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={zoom >= 7.9} onClick={() => onZoom(zoom * 1.25)}>
+        <Plus size={18} aria-hidden="true" />
+      </button>
+      {zoom > 1.001 && (
+        <button type="button" className="icon-button" aria-label={t("Show all of it")} title={t("Show all of it")} onClick={() => onZoom(1)}>
+          <Maximize size={17} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}

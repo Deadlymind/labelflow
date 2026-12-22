@@ -22,20 +22,25 @@ export async function readWorkbook({ bytes: buffer, name, language }: Request): 
   const xlsx = await import("xlsx");
   let book: import("xlsx").WorkBook;
   try {
-    book = xlsx.read(bytes, { type: "array", cellNF: true, sheetRows: most.rows + 60 });
+    book = xlsx.read(bytes, { type: "array", cellNF: true, cellStyles: true, sheetRows: most.rows + 60 });
   } catch (error) {
     const locked = error instanceof Error && /password|encrypt/i.test(error.message);
     throw new LabelError(locked ? "{name} is locked with a password. Save a copy without one and open that." : "{name} could not be read. Save it again as .xlsx or .csv and try that.", { name });
   }
   const local = localFigures(language);
-  const sheets = book.SheetNames.map((title): Worksheet => {
+  // What is hidden in the spreadsheet is not meant for paper: worksheets, columns, and rows left out by a filter.
+  const visible = book.SheetNames.filter((_, index) => !book.Workbook?.Sheets?.[index]?.Hidden);
+  if (!visible.length) throw new LabelError("No worksheets are visible.");
+  const sheets = visible.map((title): Worksheet => {
     const sheet = book.Sheets[title];
     const range = sheet["!ref"] ? xlsx.utils.decode_range(sheet["!ref"]) : undefined;
     if (!range) return { name: title, cells: [] };
     const cells: string[][] = [];
     for (let row = range.s.r; row <= range.e.r; row += 1) {
+      if (sheet["!rows"]?.[row]?.hidden) continue;
       const line: string[] = [];
       for (let column = range.s.c; column <= Math.min(range.e.c, range.s.c + most.columns + 20); column += 1) {
+        if (sheet["!cols"]?.[column]?.hidden) continue;
         const cell: import("xlsx").CellObject | undefined = sheet[xlsx.utils.encode_cell({ r: row, c: column })];
         line.push(cell ? shown(cell, local, xlsx) : "");
       }

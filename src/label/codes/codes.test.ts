@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { code128, patterns, problemOf128, symbolsOf } from "./code128";
-import { checkDigit, ean13, modulesOf, readEan13 } from "./ean13";
+import { checkDigit, ean13, modulesOf, readEan13, mend } from "./ean13";
 import { encode, problemOf } from "./index";
 import { correctionOf, type Grid, levels, qr, runsOf } from "./qr";
 
@@ -58,6 +58,7 @@ describe("EAN-13", () => {
     expect(readEan13("4006381 33393")).toEqual({ digits: "4006381333931" });
     expect(readEan13("400-6381333931")).toEqual({ digits: "4006381333931" });
     expect(readEan13("4006381333930")).toMatchObject({ problem: { values: { digit: 1 } } });
+    expect([mend("4006381333930"), mend("400 6381 33393-0"), mend("4006381333931"), mend("400638133393"), mend("JAR-0003")]).toEqual(["4006381333931", "4006381333931", undefined, undefined, undefined]);
     expect(readEan13("12345")).toHaveProperty("problem");
     expect(readEan13("40063813339AB")).toHaveProperty("problem");
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LabelError } from "./problem";
-import { addRow, arrange, decode, delimiterOf, fileOrder, hasHeader, parseText, pasteCells, removeColumn, renameColumn, setCell, switchRows, tableFrom, uniqueNames } from "./table";
+import { addRow, arrange, decode, delimiterOf, fileOrder, hasHeader, parseText, pasteCells, removeColumn, renameColumn, setCell, switchRows, tableFrom, toCsv, uniqueNames } from "./table";
 
 const unnamed = (number: number) => `Column ${number}`;
 const table = (raw: string[][]) => tableFrom(raw, { name: "people.csv", unnamed });
@@ -56,6 +56,18 @@ describe("shaping a table", () => {
     expect(tableFrom(raw, { name: "", unnamed, header: false })).toMatchObject({ columns: ["Column 1", "Column 2"], rows: [{ cells: ["Rae", "Oslo"] }, { cells: ["Tom", "Zürich"] }] });
     expect(hasHeader([["Name", "Phone"], ["Rae", "2024"]])).toBe(true);
     expect(hasHeader([["Rae", "rae@example.com"], ["Tom", "tom@example.com"]])).toBe(false);
+  });
+
+  it("knows a row of names from a row of data", () => {
+    expect(hasHeader([["Name", "2025", "2026"], ["Rae", "4", "5"]])).toBe(true);
+    expect(hasHeader([["Rae", "4", "5"], ["Tom", "3", "1"]])).toBe(false);
+    expect(hasHeader([["Name", "City", "2026"], ["Rae", "Oslo", "5"]])).toBe(true);
+    expect(hasHeader([["Order 2024-17", "Total"], ["x", "5"]])).toBe(true);
+  });
+
+  it("comes back from CSV as it was", () => {
+    const wild = table([["Name", "Note"], ["Chen, Rae", 'says "hi"\nand; leaves'], [" Tom", "plain"]]);
+    expect(parseText(toCsv(wild)).slice(0, 3)).toEqual([[...wild.columns], ...wild.rows.map((row) => [...row.cells])]);
   });
 
   it("explains why it cannot take a table", () => {

@@ -8,8 +8,8 @@
 .stickers .sticker {
   position: relative;
   padding: 0.05em 0.15em 0.12em;
-  margin-block: 0 0.055em;
-  margin-inline: 0 -0.1em;
+  margin-block: 0 0.02em;
+  margin-inline: 0 -0.2em;
   font-family: var(--narrow);
   white-space: nowrap;
 }

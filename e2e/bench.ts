@@ -1,0 +1,59 @@
+// Helpers for the tests of the editor.
+import { inflateSync } from "node:zlib";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { settle } from "./site";
+
+export async function openEditor(page: Page, address = "/editor/"): Promise<void> {
+  await page.goto(address);
+  await settle(page, 700);
+  await expect(page.locator(".stage-label[data-now] canvas, .sheet-page canvas").first()).toBeVisible();
+}
+export const cell = (page: Page, column: string, row: number): Locator => page.getByRole("textbox", { name: `${column} in row ${row}`, exact: true });
+export const bar = (page: Page, name: string): Locator => page.locator(".bar").getByRole("button", { name, exact: true });
+export const tool = (page: Page, name: string): Locator => page.locator(".rail").getByRole("button", { name, exact: true });
+export const side = (page: Page): Locator => page.locator(".inspector");
+export const view = (page: Page, name: "Label" | "Sheet"): Locator => page.locator(".views").getByRole("button", { name, exact: true });
+export const position = async (page: Page, name: string): Promise<number> => Number(await side(page).getByRole("textbox", { name, exact: true }).inputValue());
+
+/** Where a place on the label is in the window. In mm from its upper left corner. */
+export async function onLabel(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const box = await page.locator(".stage-label[data-now]").boundingBox();
+  const size = await page.locator(".leaf-size").textContent();
+  const [w, h] = (size ?? "").match(/[\d.]+/g)?.map(Number) ?? [];
+  if (!box || !w || !h) throw new Error("There is no label on the stage.");
+  return { x: box.x + (x / w) * box.width, y: box.y + (y / h) * box.height };
+}
+export async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+}
+
+export type Pdf = { text: string; pages: number; sizes: string[]; contents: string[]; masks: number; pictures: number; bytes: Buffer };
+/** Reads what a PDF of LabelFlow holds. */
+export function readPdf(bytes: Buffer): Pdf {
+  const text = bytes.toString("latin1");
+  const contents: string[] = [];
+  for (const match of text.matchAll(/obj\n<< \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/g)) {
+    const from = match.index + match[0].length;
+    contents.push(inflateSync(bytes.subarray(from, from + Number(match[1]))).toString("latin1"));
+  }
+  return {
+    text,
+    pages: (text.match(/\/Type \/Page /g) ?? []).length,
+    sizes: [...text.matchAll(/\/MediaBox \[0 0 ([\d. ]+)\]/g)].map((match) => match[1]),
+    contents,
+    masks: (text.match(/\/ImageMask true/g) ?? []).length,
+    pictures: (text.match(/\/ColorSpace \/DeviceRGB/g) ?? []).length,
+    bytes,
+  };
+}
+/** Presses something and reads the file that comes out. */
+export async function downloaded(page: Page, press: () => Promise<unknown>): Promise<{ name: string; bytes: Buffer }> {
+  const [file] = await Promise.all([page.waitForEvent("download"), press()]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  return { name: file.suggestedFilename(), bytes: Buffer.concat(chunks) };
+}

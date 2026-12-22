@@ -34,6 +34,22 @@ describe("reading spreadsheets", () => {
     expect(english.sheets[0].cells[1]).toEqual(["Rae", "4006381333931", "5/4/26", "1,234.50 €", "0012"]);
   });
 
+  it("leaves out what is hidden in the spreadsheet", async () => {
+    const sheet = xlsx.utils.aoa_to_sheet([
+      ["Name", "Salary", "City"],
+      ["Rae", "secret", "Oslo"],
+      ["Dia", "secret", "Lima"],
+    ]);
+    sheet["!cols"] = [{}, { hidden: true }, {}];
+    sheet["!rows"] = [{}, { hidden: true }, {}];
+    const file = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(file, xlsx.utils.aoa_to_sheet([["Lists"]]), "Lists");
+    xlsx.utils.book_append_sheet(file, sheet, "People");
+    file.Workbook = { Sheets: [{ Hidden: 1 }, { Hidden: 0 }] };
+    const { sheets } = await readWorkbook({ bytes: xlsx.write(file, { type: "array", bookType: "xlsx" }) as ArrayBuffer, name: "people.xlsx", language: "en" });
+    expect(sheets).toEqual([{ name: "People", cells: [["Name", "City"], ["Dia", "Lima"]] }]);
+  });
+
   it("reads text under any ending", async () => {
     expect((await readWorkbook({ bytes: bytes("Name;City\nRae;Oslo"), name: "shop.xls", language: "en" })).sheets[0].cells).toEqual([
       ["Name", "City"],

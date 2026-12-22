@@ -26,37 +26,41 @@ export function Rows({ rows, active, onEdit }: Props) {
     else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }, [active]);
   return (
-    <div className="rows" ref={box}>
-      <table>
-        <caption>Type over a name and the next label carries it.</caption>
-        <thead>
-          <tr>
-            <td />
-            <th scope="col">Name</th>
-            <th scope="col">Jam</th>
-          </tr>
-        </thead>
-        <tbody data-user-content="">
-          {rows.map((cells, row) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the rows of this table never move
-            <tr key={row} data-row={row} data-active={row === active ? "" : undefined}>
-              <th scope="row">{row + 1}</th>
-              {[0, 1].map((column) => (
-                <td key={column}>
-                  <input
-                    value={cells[column]}
-                    maxLength={80}
-                    spellCheck={false}
-                    autoComplete="off"
-                    aria-label={column ? t("Jam in row {number}", { number: row + 1 }) : t("Name in row {number}", { number: row + 1 })}
-                    onChange={(event) => onEdit(row, column, event.target.value)}
-                  />
-                </td>
-              ))}
+    <div className="rows">
+      <p id="rows-title">Type over a name and the next label carries it.</p>
+      <div className="rows-list" ref={box}>
+        <table aria-labelledby="rows-title">
+          <thead>
+            <tr>
+              <td className="rows-number" />
+              <th scope="col" className="rows-name">
+                Name
+              </th>
+              <th scope="col">Jam</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody data-user-content="">
+            {rows.map((cells, row) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the rows of this table never move
+              <tr key={row} data-row={row} data-active={row === active ? "" : undefined}>
+                <th scope="row">{row + 1}</th>
+                {[0, 1].map((column) => (
+                  <td key={column}>
+                    <input
+                      value={cells[column]}
+                      maxLength={80}
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-label={column ? t("Jam in row {number}", { number: row + 1 }) : t("Name in row {number}", { number: row + 1 })}
+                      onChange={(event) => onEdit(row, column, event.target.value)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

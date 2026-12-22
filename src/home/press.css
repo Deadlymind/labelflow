@@ -4,18 +4,20 @@
   end of the line down to its start, and passes the print head on the way.
 */
 .press {
-  --tilt: 8.5deg;
   --thick: calc(66 * var(--mm));
   --head-at: 65%;
   /* From the print head to the axis of the roll, in mm. The script reads it too. */
-  --reach: 87;
-  --head: #1e1808;
+  --reach: 80;
+  --axis: calc(var(--head-at) + var(--reach) * var(--mm));
+  --case: #1e1808;
+  --case-edge: #1e1808;
   position: relative;
-  height: calc(var(--thick) + 100vw * tan(var(--tilt)));
+  height: calc(var(--thick) + var(--drop));
   pointer-events: none;
 }
 .dark .press {
-  --head: #0d0a03;
+  --case: #0e0a02;
+  --case-edge: #7a6330;
 }
 .press-strip,
 .press-head {
@@ -39,43 +41,36 @@
   width: calc(100 * var(--mm));
   height: 0;
 }
+/* A hair wider than up to the axis, so no gap shows where the paper starts to bend. */
 .press-liner,
-.press-shadow {
-  inset-block: 0;
-  left: -20%;
-  right: calc(100% - var(--head-at) - var(--reach) * var(--mm));
-  background: var(--liner);
-}
-.press-shadow {
-  inset-block: calc(4 * var(--mm)) calc(-4 * var(--mm));
-  right: calc(100% - var(--head-at) - (var(--reach) + 35) * var(--mm));
-  background: var(--groove);
-}
-/* The stick the roll turns on. */
-.press-core {
-  inset-block: calc(-7 * var(--mm));
-  left: calc(var(--head-at) + (var(--reach) - 8) * var(--mm));
-  width: calc(16 * var(--mm));
-  border-radius: calc(1.5 * var(--mm));
-  background: var(--head);
-}
 .press-flat {
   inset-block: 0;
   left: -20%;
-  right: calc(100% - var(--head-at) - var(--reach) * var(--mm));
+  right: calc(100% - var(--axis) - 0.5 * var(--mm));
+}
+.press-liner {
+  background: var(--liner);
+}
+.press-shadow {
+  inset-block: calc(5 * var(--mm)) calc(-5 * var(--mm));
+  left: -20%;
+  right: calc(100% - var(--axis) + 8 * var(--mm));
+  background: var(--groove);
+}
+.press-flat,
+.press-ink {
   overflow: clip;
 }
 .press-flat > div {
   position: absolute;
   inset-block: 0;
-  right: calc(var(--reach) * var(--mm));
+  right: calc((var(--reach) + 0.5) * var(--mm));
   width: 0;
 }
 .press-ink {
   inset-block: 0;
   left: -20%;
   right: calc(100% - var(--head-at));
-  overflow: clip;
 }
 .press-ink > div {
   position: absolute;
@@ -88,70 +83,84 @@
   position: absolute;
   top: calc(4.5 * var(--mm));
 }
-.press-blank,
-.press-turn {
+.press-blank {
   border-radius: calc(2 * var(--mm));
   background: var(--label);
 }
-.press-blank::after,
-.press-mark {
+.press-blank::after {
   content: "";
   position: absolute;
-  background: #1e1808;
-}
-.press-blank::after {
   left: calc(100% + 0.6 * var(--mm));
   bottom: calc(-3.7 * var(--mm));
   width: calc(2.8 * var(--mm));
   height: calc(6 * var(--mm));
-}
-.press-roll {
-  inset-block: 0;
-  left: calc(var(--head-at) + var(--reach) * var(--mm));
-  width: calc(38 * var(--mm));
-  overflow: clip;
-  background: var(--liner);
-}
-.press-roll > div {
-  position: absolute;
-  inset: 0;
-}
-/* The round side of the roll in three flat tones. */
-.press-roll::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 0 60%, rgb(30 24 8 / 0.1) 60% 82%, rgb(30 24 8 / 0.24) 82% 94%, rgb(30 24 8 / 0.46) 94%);
-}
-.press-turn {
-  position: absolute;
-  top: calc(4.5 * var(--mm));
-  height: calc(57 * var(--mm));
-}
-.press-mark {
-  bottom: calc(0.8 * var(--mm));
-  height: calc(6 * var(--mm));
+  background: #1e1808;
 }
 
-.press-head::before {
-  content: "";
+.press-roll {
+  top: 0;
+  left: calc(var(--axis) - 38 * var(--mm));
+  width: calc(76 * var(--mm));
+  max-width: none;
+  height: var(--thick);
+  overflow: visible;
+}
+.press-body {
+  fill: var(--liner);
+}
+.press-turn {
+  fill: var(--label);
+  stroke: var(--label);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.press-mark,
+.press-hole {
+  fill: #1e1808;
+}
+.press-shade {
+  fill: rgb(30 24 8 / 0.13);
+}
+.press-end {
+  fill: var(--label);
+  stroke: var(--groove);
+  stroke-width: 0.6;
+}
+.press-ring {
+  fill: none;
+  stroke: var(--groove);
+  stroke-width: 0.9;
+}
+.press-tube {
+  fill: #b98632;
+}
+.press-stick {
+  fill: var(--case);
+  stroke: var(--case-edge);
+  stroke-width: 0.4;
+}
+.dark :is(.press-ring, .press-end) {
+  stroke: #a08142;
+}
+
+.press-case {
   position: absolute;
   inset-block: calc(-8 * var(--mm)) calc(-6 * var(--mm));
   inset-inline-start: calc(var(--head-at) - 11 * var(--mm));
+  display: grid;
+  justify-items: center;
   width: calc(22 * var(--mm));
+  padding-top: calc(4.5 * var(--mm));
+  border: 1px solid var(--case-edge);
   border-radius: calc(2.5 * var(--mm));
-  background: var(--head);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--groove) 60%, transparent);
+  background: var(--case);
 }
 [dir="rtl"] .press-head {
   rotate: var(--tilt);
 }
-.press-name {
-  position: absolute;
-  top: calc(-2 * var(--mm));
-  inset-inline-start: calc(var(--head-at) - 5.6 * var(--mm));
+.press-case span {
   writing-mode: vertical-rl;
-  font: 900 calc(12.5 * var(--mm)) / 0.9 var(--narrow);
+  font: 900 calc(12.5 * var(--mm)) / 1 var(--narrow);
   color: #f2c36b;
 }
 
@@ -166,7 +175,9 @@
   padding: 4px;
   border-radius: 50%;
   background: #c5321c;
-  box-shadow: 0 0 0 calc(2.6 * var(--mm)) var(--head);
+  box-shadow:
+    0 0 0 calc(2.6 * var(--mm)) var(--case),
+    0 0 0 calc(2.6 * var(--mm) + 1px) var(--case-edge);
   color: #fff;
   font: 900 calc(var(--round) * 0.33) / 1 var(--narrow);
   overflow: hidden;
@@ -197,7 +208,7 @@
 
 @media (max-width: 760px) {
   .press {
-    --reach: 33;
+    --reach: 36;
     --head-at: 67%;
   }
 }

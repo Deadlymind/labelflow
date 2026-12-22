@@ -1,7 +1,7 @@
 /* A field of red with three things on it. */
 .objects {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
   gap: 40px clamp(32px, 5vw, 88px);
   padding: clamp(72px, 9vw, 132px) var(--gutter) clamp(64px, 7vw, 104px);
   background: #c5321c;
@@ -64,7 +64,7 @@
 /* Percentages of a stage with a fixed shape keep the three things in place at every width. */
 .objects-table {
   position: relative;
-  aspect-ratio: 100 / 76;
+  aspect-ratio: 100 / 73;
   align-self: end;
 }
 .thing {
@@ -77,13 +77,14 @@
 .thing canvas {
   border-radius: 2px;
 }
+/* Certificate and badge hang side by side. The jar stands in front of an empty corner. */
 .thing-certificate {
   top: 0;
-  inset-inline-start: 0;
-  width: 78%;
+  inset-inline-start: 6%;
+  width: 59%;
 }
 .thing-certificate figcaption {
-  margin-inline-start: 41%;
+  margin-inline-start: 36%;
 }
 .certificate {
   position: relative;
@@ -106,8 +107,8 @@
 }
 .thing-jar {
   bottom: 0;
-  inset-inline-start: 3%;
-  width: 29%;
+  inset-inline-start: 0;
+  width: 25.5%;
 }
 .jar {
   position: relative;
@@ -139,8 +140,8 @@
 }
 .thing-badge {
   inset-inline-end: 0;
-  bottom: 0;
-  width: 37%;
+  top: 21%;
+  width: 31%;
 }
 .badge {
   position: relative;
@@ -177,6 +178,20 @@
 @media (max-width: 940px) {
   .objects {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Here the cord starts at a nail instead of running through the words above. */
+  .badge-cord {
+    height: 30vw;
+  }
+  .badge-cord::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: -5px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #f2c36b;
   }
   .names {
     flex-flow: row wrap;

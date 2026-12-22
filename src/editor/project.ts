@@ -1,0 +1,180 @@
+// The document of the editor: a table, a design, a sheet and how to fill it.
+import { t } from "@/i18n";
+import { type Design, readDesign, resize } from "@/label/design";
+import { type Ready, prepare } from "@/label/draw";
+import type { Numbering } from "@/label/fields";
+import { freePlaces, type Job, jobsFor, sheetsFor } from "@/label/place";
+import { sampleTable } from "@/label/sample";
+import { placesOn, problemsOf, type Stock, stockOf } from "@/label/stock";
+import { arrange, most, type Order, type Row, type Table } from "@/label/table";
+import { isTemplate, stockFor, template, templateFor, type TemplateId, titleFrom } from "@/label/templates";
+
+export type Project = {
+  /** The name of the PDF. Empty takes the name of the table. */
+  name: string;
+  /** Null is the sample, which follows the language of the page until somebody changes it. */
+  table: Table | null;
+  /** A template that nobody has touched follows the language too. It goes with the sample: once the table is the visitor's own, so is the design. */
+  design: Design | TemplateId;
+  stock: Stock;
+  /** The visitor picked this sheet, so another design has to fit it. Until then every design brings its own. */
+  chosen: boolean;
+  /** Places on the first sheet that are already empty. */
+  used: readonly number[];
+  copies: number;
+  /** A column with the number of copies for each row. */
+  copiesFrom: string | null;
+  numbering: Numbering;
+  cutLines: boolean;
+  query: string;
+  sort: string | null;
+  reverse: boolean;
+  unique: boolean;
+};
+
+export type Paper = "a4" | "letter";
+/** Most of the world prints on A4. North America and a few others do not. */
+export function usualPaper(): Paper {
+  if (typeof navigator === "undefined") return "a4";
+  const region = /-([A-Z]{2})\b/.exec(navigator.language)?.[1] ?? "";
+  return ["US", "CA", "MX", "PH", "CL", "CO", "VE", "PR", "GT", "CR", "PA", "DO", "SV", "NI"].includes(region) ? "letter" : "a4";
+}
+
+export function newProject(design: TemplateId = "product", paper: Paper = "a4"): Project {
+  return {
+    name: "",
+    table: null,
+    design,
+    stock: stockFor(design, paper),
+    chosen: false,
+    used: [],
+    copies: 1,
+    copiesFrom: null,
+    numbering: { start: 1, step: 1, digits: 1 },
+    cutLines: false,
+    query: "",
+    sort: null,
+    reverse: false,
+    unique: false,
+  };
+}
+
+/** Everything that follows from a project and is needed to show and print it. */
+export type Plan = {
+  table: Table;
+  design: Design;
+  ready: Ready;
+  order: Order;
+  /** Rows as listed: filtered and sorted, including those that are switched off. */
+  shown: readonly Row[];
+  jobs: readonly Job[];
+  free: readonly number[];
+  sheets: number;
+  title: string;
+};
+
+/** The design at the size of the sheet. A design is kept as it was last drawn, so trying other sheets and coming back changes nothing. */
+export const designOf = ({ design, stock }: Pick<Project, "design" | "stock">): Design => (typeof design === "string" ? template(design, stock) : resize(design, stock.w, stock.h));
+export const tableOf = (project: Pick<Project, "table">): Table => project.table ?? sampleTable();
+export const orderOf = ({ query, sort, reverse, unique }: Pick<Project, "query" | "sort" | "reverse" | "unique">, columns: readonly string[]): Order => {
+  const at = sort === null ? -1 : columns.indexOf(sort);
+  return { query, sort: at < 0 ? null : at, reverse, unique };
+};
+
+/** Makes sample and template the visitor's own, before the first change to either. */
+export const own = (project: Project): Project & { table: Table; design: Design } => ({ ...project, table: tableOf(project), design: designOf(project) });
+
+export const paperOf = ({ page }: Pick<Stock, "page">): Paper => (Math.abs(Math.min(page.w, page.h) - 215.9) < 0.5 ? "letter" : "a4");
+/** Puts another template on the label. */
+export function startWith(project: Project, id: TemplateId): Project {
+  const stock = project.chosen ? project.stock : stockFor(id, paperOf(project.stock));
+  const used = stock.id === project.stock.id ? project.used : [];
+  if (project.table === null) return { ...project, design: id, stock, used };
+  return { ...project, design: templateFor(id, stock, project.table), stock, used };
+}
+
+/** Another sheet under the same design. */
+export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), cutLines: stock.plain ? placesOn(stock) > 1 : false });
+
+type Listing = Pick<Plan, "order" | "shown" | "jobs">;
+/** Which rows are printed, how often and in which order. */
+export function listingOf(project: Pick<Project, "query" | "sort" | "reverse" | "unique" | "copies" | "copiesFrom">, table: Table, language: string): Listing {
+  const order = orderOf(project, table.columns);
+  const shown = arrange(table.rows, order, language);
+  const from = project.copiesFrom === null ? -1 : table.columns.indexOf(project.copiesFrom);
+  return { order, shown, jobs: jobsFor(shown, project.copies, from < 0 ? null : from) };
+}
+
+export function planOf(project: Project, table: Table, design: Design, listing: Listing): Plan {
+  const free = freePlaces(project.stock, project.used);
+  return { table, design, ready: prepare(design, table.columns), ...listing, free, sheets: sheetsFor(listing.jobs.length, project.stock, free), title: project.name.trim() || titleFrom(table.name) || t("Labels") };
+}
+
+const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const whole = (value: unknown, low: number, high: number, otherwise: number) => (typeof value === "number" && Number.isInteger(value) && value >= low && value <= high ? value : otherwise);
+const text = (value: unknown, length = 200) => (typeof value === "string" ? value.slice(0, length) : "");
+
+export function readStock(data: unknown): Stock | undefined {
+  if (!record(data) || !record(data.page)) return undefined;
+  const known = typeof data.id === "string" ? stockOf(data.id) : undefined;
+  if (known && known.id === data.id) return known;
+  const length = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  const stock: Stock = {
+    id: text(data.id, 60) || "own",
+    ...(typeof data.name === "string" ? { name: text(data.name, 80) } : {}),
+    kind: data.kind === "roll" ? "roll" : "sheet",
+    page: { w: length(data.page.w), h: length(data.page.h) },
+    cols: whole(data.cols, 1, 400, 1),
+    rows: whole(data.rows, 1, 400, 1),
+    w: length(data.w),
+    h: length(data.h),
+    round: Math.max(0, length(data.round)),
+    left: length(data.left),
+    top: length(data.top),
+    across: length(data.across),
+    down: length(data.down),
+    ...(data.plain === true ? { plain: true } : {}),
+  };
+  return problemsOf(stock).length ? undefined : stock;
+}
+
+function readTable(data: unknown): Table | null {
+  if (!record(data) || !Array.isArray(data.columns) || !Array.isArray(data.rows)) return null;
+  const columns = data.columns.slice(0, most.columns).map((name) => text(name, 80));
+  if (!columns.length) return null;
+  const rows = data.rows.slice(0, most.rows).flatMap((row: unknown, index): Row[] => {
+    if (!record(row) || !Array.isArray(row.cells)) return [];
+    const cells = row.cells;
+    return [{ id: whole(row.id, 1, 1e9, index + 1), cells: columns.map((_, column) => text(cells[column], most.letters)), ...(row.off === true ? { off: true } : {}) }];
+  });
+  return { name: text(data.name), columns, rows };
+}
+
+/** Brings back a project from the storage of the browser. What cannot be read falls back to the usual. */
+export function readProject(data: unknown): Project | undefined {
+  if (!record(data)) return undefined;
+  const stock = readStock(data.stock);
+  const table = readTable(data.table);
+  const drawn = isTemplate(data.design) ? data.design : readDesign(data.design);
+  if (!stock || !drawn) return undefined;
+  // Sample and template go together, and so do an own table and an own design.
+  const design = table && typeof drawn === "string" ? templateFor(drawn, stock, table) : drawn;
+  const plain = newProject();
+  const numbering = record(data.numbering) ? data.numbering : {};
+  return {
+    name: text(data.name, 120),
+    table: table ?? (typeof design === "string" ? null : sampleTable()),
+    design,
+    stock,
+    chosen: data.chosen !== false,
+    used: Array.isArray(data.used) ? [...new Set(data.used.filter((place): place is number => Number.isInteger(place) && place >= 0 && place < placesOn(stock)))] : [],
+    copies: whole(data.copies, 1, 1000, 1),
+    copiesFrom: typeof data.copiesFrom === "string" ? data.copiesFrom : null,
+    numbering: { start: whole(numbering.start, -1e9, 1e9, plain.numbering.start), step: whole(numbering.step, -1e6, 1e6, 1), digits: whole(numbering.digits, 1, 12, 1) },
+    cutLines: data.cutLines === true,
+    query: "",
+    sort: typeof data.sort === "string" ? data.sort : null,
+    reverse: data.reverse === true,
+    unique: data.unique === true,
+  };
+}

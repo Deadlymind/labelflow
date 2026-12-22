@@ -3,14 +3,16 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Ready } from "@/label/draw";
 import { LabelCanvas } from "@/ui/label-canvas";
 import { useSize } from "@/ui/use-size";
+import { bent, endOf, outline, radius, turned } from "./roll";
 import "./press.css";
 
 export type Printed = { id: number; cells: readonly string[]; number: string };
 
 const useDrawing = typeof window === "undefined" ? useEffect : useLayoutEffect;
-/** Lengths on the machine, in mm. */
+/** Lengths on the machine, in mm: the strip, the gap between two labels, the first label edge. */
+const thick = 66;
 const gap = 4;
-const radius = 38;
+const edge = 4.5;
 /** Time for one label, in ms. */
 const pace = 360;
 
@@ -34,45 +36,34 @@ export function Press({ ready, printed, count, leftwards, children }: Props) {
   const ruler = useRef<HTMLDivElement>(null);
   const flat = useRef<HTMLDivElement>(null);
   const inked = useRef<HTMLDivElement>(null);
-  const curve = useRef<HTMLDivElement>(null);
+  const labels = useRef<SVGPathElement>(null);
+  const marks = useRef<SVGPathElement>(null);
+  const notch = useRef<SVGCircleElement>(null);
   const mm = useSize(ruler).width / 100;
   const place = useRef(count);
   const target = useRef(count);
-  const frame = useRef(0);
 
   useDrawing(() => {
     target.current = count;
     if (!mm || !root.current) return;
     const reach = Number(getComputedStyle(root.current).getPropertyValue("--reach"));
     const paint = () => {
-      // Every label sits at its place for `count`. What is still to come moves them all to the right.
-      const ahead = (target.current - place.current) * pitch * mm;
-      const step = ahead % (pitch * mm);
-      if (inked.current) inked.current.style.transform = `translateX(${ahead}px)`;
-      if (flat.current) flat.current.style.transform = `translateX(${step}px)`;
-      const roll = curve.current;
-      if (!roll) return;
-      // On the roll the paper bends away, so equal lengths look shorter towards the edge.
-      const R = radius * mm;
-      const bend = (at: number) => R * Math.sin(Math.min(Math.PI / 2, Math.max(0, at / R)));
-      const first = (rest - reach + pitch) * mm;
-      for (const [index, child] of [...roll.children].entries()) {
-        const unit = Math.floor(index / 2);
-        const from = first + unit * pitch * mm + step + (index % 2 ? w * mm + 0.6 * mm : 0);
-        const to = from + (index % 2 ? 2.8 * mm : w * mm);
-        const [left, right] = [bend(from), bend(to)];
-        const style = (child as HTMLElement).style;
-        style.transform = `translateX(${left}px)`;
-        style.width = `${Math.max(0, right - left)}px`;
-        style.visibility = right - left > 0.5 ? "visible" : "hidden";
-      }
+      // Every label sits at its place for `count`. What is still to come moves them all towards the roll.
+      const ahead = (target.current - place.current) * pitch;
+      const step = ahead % pitch;
+      if (inked.current) inked.current.style.transform = `translateX(${ahead * mm}px)`;
+      if (flat.current) flat.current.style.transform = `translateX(${step * mm}px)`;
+      const starts = [1, 2, 3].map((unit) => rest + unit * pitch + step - reach);
+      labels.current?.setAttribute("d", starts.map((start) => bent(start + 1, start + w - 1, edge + 1, edge + h - 1)).join(""));
+      marks.current?.setAttribute("d", starts.map((start) => bent(start + w + 0.6, start + w + 3.4, thick - 6.8, thick - 0.8)).join(""));
+      const { x, y } = turned(place.current * pitch, thick, 0.4);
+      notch.current?.setAttribute("cx", x.toFixed(2));
+      notch.current?.setAttribute("cy", y.toFixed(2));
     };
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    cancelAnimationFrame(frame.current);
-    if (still) place.current = count;
-    // After a long pause in another tab, only the last labels run through.
-    place.current = Math.max(place.current, count - 4);
+    // Somebody who asked for less motion sees the result at once. After a long pause only the last labels run through.
+    place.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? count : Math.max(place.current, count - 4);
     paint();
+    let frame = 0;
     let last = 0;
     const run = (now: number) => {
       const time = last ? Math.min(50, now - last) : 16;
@@ -80,19 +71,36 @@ export function Press({ ready, printed, count, leftwards, children }: Props) {
       const left = target.current - place.current;
       place.current = Math.min(target.current, place.current + (time / pace) * Math.max(1, left));
       paint();
-      if (place.current < target.current) frame.current = requestAnimationFrame(run);
+      if (place.current < target.current) frame = requestAnimationFrame(run);
     };
-    if (place.current < count) frame.current = requestAnimationFrame(run);
-    return () => cancelAnimationFrame(frame.current);
-  }, [count, mm, pitch, w, rest]);
+    if (place.current < count) frame = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(frame);
+  }, [count, mm, pitch, w, h, rest]);
 
   const at = (units: number) => `calc(${(rest + units * pitch).toFixed(2)} * var(--mm))`;
   const box = { width: `calc(${w} * var(--mm))`, height: `calc(${h} * var(--mm))` };
+  const shade = (from: number, to: number) => bent((from * Math.PI * radius) / 180, (to * Math.PI * radius) / 180, 0, thick);
   return (
     <div className="press" ref={root}>
       <div className="press-strip" aria-hidden="true">
         <div className="press-shadow" />
-        <div className="press-core" />
+        <svg className="press-roll" viewBox={`${-radius} 0 ${2 * radius} ${thick}`}>
+          <rect className="press-stick" x={-6} y={-13} width={12} height={40} rx={1.5} />
+          <path className="press-body" d={outline(thick)} />
+          <path ref={labels} className="press-turn" />
+          <path ref={marks} className="press-mark" />
+          <path className="press-shade" d={shade(38, 90)} />
+          <path className="press-shade" d={shade(58, 90)} />
+          <path className="press-shade" d={shade(74, 90)} />
+          <ellipse className="press-end" {...endOf(thick, 1)} />
+          {[0.94, 0.86, 0.78, 0.7, 0.62, 0.54].map((part) => (
+            <ellipse key={part} className="press-ring" {...endOf(thick, part)} />
+          ))}
+          <ellipse className="press-tube" {...endOf(thick, 0.46)} />
+          <ellipse className="press-hole" {...endOf(thick, 0.34)} />
+          <circle ref={notch} className="press-hole" r={1.3} />
+          <rect className="press-stick" x={-6} y={thick + 8} width={12} height={18} rx={1.5} />
+        </svg>
         <div className="press-liner" />
         <div className="press-flat">
           <div ref={flat}>
@@ -110,19 +118,12 @@ export function Press({ ready, printed, count, leftwards, children }: Props) {
             ))}
           </div>
         </div>
-        <div className="press-roll">
-          <div ref={curve}>
-            {[0, 1, 2, 3, 4, 5].map((index) => (
-              <i key={index} className={index % 2 ? "press-mark" : "press-turn"} />
-            ))}
-          </div>
-        </div>
         <div className="press-ruler" ref={ruler} />
       </div>
       <div className="press-head">
-        <span className="press-name" aria-hidden="true" translate="no">
-          LabelFlow
-        </span>
+        <div className="press-case" aria-hidden="true" translate="no">
+          <span>LabelFlow</span>
+        </div>
         {children}
       </div>
     </div>

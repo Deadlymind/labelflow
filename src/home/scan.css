@@ -20,7 +20,7 @@
   padding-inline: var(--gutter);
 }
 .scan h2 {
-  max-width: 13em;
+  max-width: 8.6em;
 }
 .scan-kinds {
   display: flex;

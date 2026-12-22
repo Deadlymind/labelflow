@@ -124,6 +124,13 @@ export function parseText(text: string, delimiter = delimiterOf(text)): string[]
   return rows;
 }
 
+/** Writes a table as CSV that every spreadsheet reads. */
+export function toCsv({ columns, rows }: Pick<Table, "columns" | "rows">): string {
+  const cell = (text: string) => (/[",;\t\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+  // The mark at the start tells Excel that the letters are UTF-8.
+  return `\uFEFF${[columns, ...rows.map((row) => row.cells)].map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
 /** The usual old encoding where each language is written, for files that are not in UTF-8. */
 const old: Record<string, string> = {
   pl: "windows-1250", ru: "windows-1251", uk: "windows-1251", tr: "windows-1254", ar: "windows-1256", ur: "windows-1256",
@@ -248,11 +255,15 @@ export function pasteCells(table: Table, id: number, column: number, block: read
   };
 }
 
-const looksLikeName = (cell: string) => /\p{L}/u.test(cell) && !/\d{3}|@|:\/\//.test(cell) && cell.length <= 40;
-/** Whether the first row reads like column names rather than like one more record. */
+/** Addresses, and cells without a single letter, are data. "2026" can still be the name of one column among others. */
+const isAddress = (cell: string) => /@.+\.|:\/\//.test(cell) || cell.length > 80;
+/** Whether the first row holds column names, as it almost always does, rather than one more record. */
 export function hasHeader(raw: readonly (readonly string[])[]): boolean {
   const [first, ...rest] = raw.filter((row) => row.some((cell) => cell.trim()));
   if (!first || !rest.length) return false;
-  const names = first.map((cell) => cell.trim().toLowerCase()).filter(Boolean);
-  return names.every(looksLikeName) && new Set(names).size === names.length;
+  const names = first.map((cell) => cell.trim()).filter(Boolean);
+  const figures = names.filter((name) => !/\p{L}/u.test(name));
+  // A row of years is a row of names: "Name, 2025, 2026".
+  const years = figures.length > 0 && figures.every((name) => /^(19|20)\d\d$/.test(name)) && new Set(figures).size === figures.length;
+  return !names.some(isAddress) && (years ? figures.length < names.length : figures.length * 2 < names.length);
 }

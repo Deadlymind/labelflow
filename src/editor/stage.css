@@ -1,0 +1,172 @@
+/* The label in work lies on its roll. The ones before and after it wait on both sides. */
+.stage {
+  --hand: #0f5fc2;
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ground);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+.stage[data-hold] {
+  touch-action: none;
+}
+.stage[data-zoomed] {
+  overflow: auto;
+}
+.stage-room {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+}
+/* On the label, left is left in every language. */
+.stage-strip {
+  position: relative;
+  direction: ltr;
+}
+.stage-strip::before,
+.stage-strip::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--pad)) -200vw;
+  background: var(--liner);
+}
+.stage-strip::after {
+  z-index: -2;
+  translate: 0 9px;
+  background: var(--groove);
+}
+.stage-room {
+  isolation: isolate;
+}
+.stage-unit {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.stage-label {
+  position: relative;
+  height: 100%;
+  background: var(--label);
+}
+.stage-label canvas {
+  border-radius: inherit;
+}
+.stage-label[data-now] {
+  outline: 1px solid var(--cut);
+  outline-offset: 4px;
+}
+.stage-label[data-dimmed] canvas {
+  opacity: 0.22;
+}
+/* The black marks tell a printer where the next label starts. */
+.stage-mark {
+  position: absolute;
+  bottom: calc(-1 * var(--pad));
+  width: 14px;
+  height: calc(var(--pad) + 14px);
+  background: #1e1808;
+}
+
+.stage-hands {
+  position: absolute;
+  inset: 0;
+}
+.stage-hands > div {
+  position: absolute;
+}
+.hand-over {
+  outline: 1.5px solid var(--hand);
+}
+.hand-mark {
+  outline: 2px dashed #c5321c;
+  outline-offset: 2px;
+}
+.hand-frame {
+  outline: 2px solid var(--hand);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.75);
+  cursor: move;
+}
+.hand-grip {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  border: 2px solid var(--hand);
+  background: #fff;
+}
+/* Fingers need more to hold on to than eyes do. */
+.hand-grip::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.hand-grip[data-grip*="n"] {
+  top: 0;
+}
+.hand-grip[data-grip*="s"] {
+  top: 100%;
+}
+.hand-grip:is([data-grip="w"], [data-grip="e"]) {
+  top: 50%;
+}
+.hand-grip[data-grip*="w"] {
+  left: 0;
+}
+.hand-grip[data-grip*="e"] {
+  left: 100%;
+}
+.hand-grip:is([data-grip="n"], [data-grip="s"]) {
+  left: 50%;
+}
+.hand-grip:is([data-grip="nw"], [data-grip="se"]) {
+  cursor: nwse-resize;
+}
+.hand-grip:is([data-grip="ne"], [data-grip="sw"]) {
+  cursor: nesw-resize;
+}
+.hand-grip:is([data-grip="n"], [data-grip="s"]) {
+  cursor: ns-resize;
+}
+.hand-grip:is([data-grip="w"], [data-grip="e"]) {
+  cursor: ew-resize;
+}
+.hand-guide {
+  border: 0 solid #c5321c;
+  border-width: 1px 0 0 1px;
+}
+.hand-band {
+  border: 1.5px solid var(--hand);
+  background: rgb(15 95 194 / 0.12);
+}
+.hand-tag {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 3px 9px 4px;
+  border-radius: 3px;
+  background: #1e1808;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .hand-grip {
+    width: 15px;
+    height: 15px;
+    margin: -7.5px;
+  }
+  .hand-grip::after {
+    inset: -14px;
+  }
+}

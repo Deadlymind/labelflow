@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { correctionFrom, plausible, targetFor } from "./calibrate";
-import { bind, change, columnsOf, type Design, duplicate, line, mirrored, readDesign, renameIn, resize, restack } from "./design";
-import { codeLayout, inspect, prepare, strangers } from "./draw";
+import { bind, change, columnsOf, type Design, duplicate, line, mirrored, readDesign, renameIn, resize, restack, spread } from "./design";
+import { codeLayout, inspect, prepare, strangers, tooPale } from "./draw";
 import { moveBox, sizeBox } from "./snap";
-import { stockFor, template, templates } from "./templates";
+import { stockFor, template, templateFor, templates, titleFrom } from "./templates";
 
 const design = template("product");
 const at = (one: Design, id: string) => one.parts.find((part) => part.id === id);
@@ -26,6 +26,27 @@ describe("templates", () => {
 
   it("ask only for columns of the sample", () => {
     for (const id of templates) expect(strangers(template(id), ["Name", "Jam", "Award", "Weight", "Code"])).toEqual([]);
+  });
+
+  it("fit themselves to somebody else's table", () => {
+    const rows = (...lines: string[][]) => lines.map((cells, index) => ({ id: index + 1, cells }));
+    const size = { w: 99.1, h: 57 };
+    const guests = templateFor("product", size, { name: "Spring_fair.xlsx", columns: ["Name", "City"], rows: rows(["Rae", "Oslo"], ["Dia", "Lima"]) });
+    // No codes and no third column: the bars, the weight and the red patch behind it are gone.
+    expect(guests.parts.map((part) => part.id)).toEqual(["event", "number", "rule", "name", "jam"]);
+    expect(at(guests, "event")).toMatchObject({ text: "Spring fair" });
+    expect(at(guests, "jam")).toMatchObject({ text: "{City}" });
+    const shop = templateFor("product", size, { name: "", columns: ["Article", "SKU", "Price"], rows: rows(["Pencil", "P-100", "1.20"], ["Rubber", "R-200", "0.80"]) });
+    expect(at(shop, "event")).toBeUndefined();
+    expect(at(shop, "code")).toMatchObject({ code: "code128", text: "{SKU}" });
+    expect(at(shop, "weight")).toMatchObject({ text: "{Price}" });
+    expect(at(templateFor("price", size, { name: "", columns: ["EAN", "Item"], rows: rows(["4006381333931", "Pencil"]) }), "code")).toMatchObject({ code: "ean13", text: "{EAN}" });
+    expect(at(templateFor("inventory", size, { name: "", columns: ["Room"], rows: rows(["Kitchen"]) }), "code")).toMatchObject({ code: "qr", text: "{Room}" });
+    // Nothing of the jam fair is left on anybody's certificate.
+    const certificate = templateFor("certificate", { w: 297, h: 210 }, { name: "Course 7.csv", columns: ["Name", "Course"], rows: rows(["Rae", "First aid"]) });
+    expect(JSON.stringify(certificate.parts)).not.toMatch(/jam fair|sticky|jar/i);
+    expect(at(certificate, "award")).toMatchObject({ text: "Certificate" });
+    expect(titleFrom("Guest_list 2026.csv")).toBe("Guest list 2026");
   });
 
   it("come back unchanged after a trip through a file", () => {
@@ -68,6 +89,14 @@ describe("designs", () => {
     expect(at(both, "patch")?.y).toBeCloseTo(38.8, 5);
   });
 
+  it("gives three parts the same gaps", () => {
+    const box = (id: string, x: number, w: number) => ({ id, kind: "box", x, y: 0, w, h: 5, fill: null, colour: null, thick: 0, round: 0 }) as const;
+    const three: Design = { name: "", w: 100, h: 50, parts: [box("c", 60, 20), box("a", 0, 10), box("b", 11, 30)] };
+    const even = spread(three, new Set(["a", "b", "c"]), "x");
+    expect(["a", "b", "c"].map((id) => at(even, id)?.x)).toEqual([0, 20, 60]);
+    expect(spread(three, new Set(["a", "b"]), "x")).toBe(three);
+  });
+
   it("copy parts with names of their own", () => {
     const { design: next, ids } = duplicate(design, new Set(["code", "patch"]));
     expect(next.parts).toHaveLength(design.parts.length + 2);
@@ -107,6 +136,14 @@ describe("checking a label", () => {
     const thin = change(design, "code", (part) => ({ ...part, w: 20 }));
     expect(inspect(prepare(thin, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look", values: { width: 0.19, needed: 0.264 } })]);
     expect(inspect(prepare(design, columns), values("2000000000015", "x".repeat(200)), ruler)).toEqual([expect.objectContaining({ part: "name", weight: "look" })]);
+  });
+
+  it("knows which colours a scanner cannot see", () => {
+    expect(["#1e1808", "#1d4f91", "#1f6f4a", "#c5321c", "#f2c36b", "#ffffff"].map((colour) => tooPale("ean13", colour))).toEqual([false, false, false, true, true, true]);
+    // A phone reads red squares, but not amber ones.
+    expect(["#1e1808", "#c5321c", "#f2c36b"].map((colour) => tooPale("qr", colour))).toEqual([false, false, true]);
+    const red = change(design, "code", (part) => ({ ...part, colour: "#c5321c" }) as typeof part);
+    expect(inspect(prepare(red, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look" })]);
   });
 
   it("puts the digits of an EAN below their bars", () => {

@@ -28,6 +28,14 @@ export function readEan13(text: string): { digits: string } | { problem: Problem
   return { digits: digits.slice(0, 12) + check };
 }
 
+/** The same number with the right check digit, when only the last digit is wrong. */
+export function mend(text: string): string | undefined {
+  const digits = tidy(text);
+  if (!/^\d{13}$/.test(digits)) return undefined;
+  const right = digits.slice(0, 12) + checkDigit(digits.slice(0, 12));
+  return right === digits ? undefined : right;
+}
+
 /** The 95 modules of a complete number, 1 for black. */
 export function modulesOf(digits: string): string {
   const [first, ...rest] = digits;

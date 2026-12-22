@@ -1,7 +1,7 @@
 // Puts labels on sheets and writes the PDF. Letters become black and white
 // pictures at 600 dots per inch, which is as sharp as label printers get; codes,
 // lines and boxes stay shapes. The work is cut into slices, so the page stays alive.
-import { fontAt, fontsFor } from "./canvas";
+import { fontAt, fontsFor, ruler as screenRuler } from "./canvas";
 import { type Correction, isStraight, targetFor } from "./calibrate";
 import type { FontId } from "./design";
 import { drawLabel, type Ready, type Ruler, textIn, type Values } from "./draw";
@@ -11,7 +11,7 @@ import { pictureOf } from "./pictures";
 import { type Job, onSheet, sheetsFor } from "./place";
 import { LabelError } from "./problem";
 import { cornerOf, type Stock } from "./stock";
-import { readsLeftwards } from "./text";
+import { readsLeftwards, wrapLine } from "./text";
 
 export type PrintJob = {
   ready: Ready;
@@ -222,9 +222,11 @@ export async function makeTestSheet(stock: Stock, words: { title: string; lines:
   for (let mm = 10; mm <= across; mm += 10) pen.text(String(mm), left + mm, top + 6.2, 2.4, { ...plain, weight: 500, align: "center" });
   for (let mm = 10; mm <= down; mm += 10) pen.text(String(mm), left + 4.4, top + mm + 0.85, 2.4, { ...plain, weight: 500 });
   if (across >= 100) {
-    const box = { x: 34, y: 42, w: Math.min(w - 44, 150), h: 14 + words.lines.length * 6.4 };
+    const wide = Math.min(w - 44, 150);
+    const lines = words.lines.flatMap((text) => wrapLine(text, (wide - 8) / 4, screenRuler("plain", 500)));
+    const box = { x: 34, y: 42, w: wide, h: 14 + lines.length * 6.4 };
     pen.rects([box], "#ffffff");
-    [words.title, ...words.lines].forEach((line, index) => {
+    [words.title, ...lines].forEach((line, index) => {
       const leftwards = readsLeftwards(line);
       pen.text(line, leftwards ? box.x + box.w - 4 : box.x + 4, index ? 52 + index * 6.4 : 50, index ? 4 : 6, { ...plain, weight: index ? 500 : 800, leftwards, align: leftwards ? "right" : "left" });
     });

@@ -109,6 +109,23 @@ export function line(design: Design, ids: ReadonlySet<string>, edge: Edge): Desi
   });
 }
 
+/** Gives three or more parts the same distance from each other. The outer two stay where they are. */
+export function spread(design: Design, ids: ReadonlySet<string>, axis: "x" | "y"): Design {
+  const size = axis === "x" ? "w" : "h";
+  const chosen = design.parts.filter((part) => ids.has(part.id)).toSorted((a, b) => a[axis] + a[size] / 2 - b[axis] - b[size] / 2);
+  if (chosen.length < 3) return design;
+  const [first, last] = [chosen[0], chosen[chosen.length - 1]];
+  const inner = chosen.slice(1, -1);
+  const gap = (last[axis] - first[axis] - first[size] - inner.reduce((sum, part) => sum + part[size], 0)) / (chosen.length - 1);
+  const places = new Map<string, number>();
+  let at = first[axis] + first[size] + gap;
+  for (const part of inner) {
+    places.set(part.id, Number(at.toFixed(2)));
+    at += part[size] + gap;
+  }
+  return change(design, new Set(places.keys()), (part) => ({ ...part, [axis]: places.get(part.id) }));
+}
+
 /** Fits a design to another label. Everything keeps its proportions, and the design is centred. */
 export function resize(design: Design, w: number, h: number): Design {
   if (Math.abs(design.w - w) < 0.05 && Math.abs(design.h - h) < 0.05) return { ...design, w, h };
@@ -187,6 +204,7 @@ export function bind(design: Design, columns: readonly string[], sample: readonl
     return filled.length > 0 && filled.every((cell) => test.test(cell));
   };
   const inCodes = new Set(design.parts.flatMap((part) => (part.kind === "code" ? fieldsOf(part.text) : [])).map((name) => name.toLocaleLowerCase()));
+  const inBars = new Set(design.parts.flatMap((part) => (part.kind === "code" && part.code !== "qr" ? fieldsOf(part.text) : [])).map((name) => name.toLocaleLowerCase()));
   const moved: { from: string; to: string }[] = [];
   const take = (from: string, to: string | undefined) => {
     if (!to) return;
@@ -194,7 +212,7 @@ export function bind(design: Design, columns: readonly string[], sample: readonl
     moved.push({ from, to });
   };
   for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
-  for (const name of wanted.filter((one) => !moved.some(({ from }) => from === one))) take(name, free.find((one) => !holds(one, digits)) ?? free[0]);
+  for (const name of wanted.filter((one) => !moved.some(({ from }) => from === one) && !inBars.has(one.toLocaleLowerCase()))) take(name, free.find((one) => !holds(one, digits)) ?? free[0]);
   // All at once, so that no column is renamed twice.
   const places = new Map(moved.map(({ from }, index) => [from, `\u0001${index}\u0001`]));
   let next = design;

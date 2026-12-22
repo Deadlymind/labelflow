@@ -1,0 +1,369 @@
+// The editor in detail: designing, codes, sheets, printers, files that go wrong.
+import { mkdirSync, writeFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { bar, cell, downloaded, drag, onLabel, openEditor, position, readPdf, side, tool, view } from "./bench";
+import { png } from "./samples";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+const serious = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes.slice(0, 4).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
+};
+const csv = (name: string, text: string) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+const files = (page: Page) => page.locator('input[type="file"]').first();
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+});
+
+test.describe("the designer", () => {
+  test("places parts, moves them with snapping, and undoes it step by step", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "Empty label" }).click();
+    await expect(page.getByText("This label is still empty.")).toBeVisible();
+    await shoot(page, "app-editor-empty-label");
+    // Pulled from the case onto the label.
+    const from = await tool(page, "Text").boundingBox();
+    if (!from) throw new Error("no tool");
+    await drag(page, { x: from.x + 30, y: from.y + 30 }, await onLabel(page, 40, 12));
+    await expect(side(page).getByRole("heading", { name: "Text", exact: true })).toBeVisible();
+    await side(page).getByRole("textbox", { name: "Text", exact: true }).fill("");
+    await side(page).getByRole("button", { name: "Jam", exact: true }).click();
+    await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("{Jam}");
+    // A code from the row of tools goes to the middle and finds its column.
+    await tool(page, "Barcode").click();
+    await expect(side(page).getByRole("textbox", { name: "Text of the code" })).toHaveValue("{Code}");
+    await expect(page.getByText("Scans as 2000000000015")).toBeVisible();
+    // Dragged close to the left edge, it sticks to the edge.
+    const [x, y, w] = [await position(page, "From the left"), await position(page, "From the top"), await position(page, "Width")];
+    const grab = { x: x + w / 2, y: y + 3 };
+    const start = await onLabel(page, grab.x, grab.y);
+    const end = await onLabel(page, grab.x - x + 0.4, grab.y + 8);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x + 40, end.y, { steps: 5 });
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await expect(page.locator(".hand-guide").first()).toBeVisible();
+    await shoot(page, "app-editor-dragging");
+    await page.mouse.up();
+    expect(await position(page, "From the left")).toBe(0);
+    // One step back is the whole drag.
+    await bar(page, "Undo").click();
+    expect(await position(page, "From the left")).toBe(x);
+    // Corners resize.
+    const corner = page.locator('[data-grip="se"]');
+    const grip = await corner.boundingBox();
+    if (!grip) throw new Error("no grip");
+    await drag(page, { x: grip.x + 5, y: grip.y + 5 }, { x: grip.x + 65, y: grip.y + 25 });
+    expect(await position(page, "Width")).toBeGreaterThan(w + 3);
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect(page.locator(".parts button")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".parts button")).toHaveCount(3);
+    expect(problems).toEqual([]);
+  });
+
+  test("chooses several parts and lines them up", async ({ page }) => {
+    await openEditor(page);
+    const a = await onLabel(page, 8, 5.8);
+    await page.mouse.click(a.x, a.y);
+    await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("The little jam fair");
+    const b = await onLabel(page, 85, 45);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(b.x, b.y);
+    await page.keyboard.up("Shift");
+    await expect(side(page).getByRole("heading", { name: "2 parts" })).toBeVisible();
+    await side(page).getByRole("button", { name: "Align left edges" }).click();
+    await shoot(page, "app-editor-two-parts");
+    await page.keyboard.press("ControlOrMeta+c");
+    await page.keyboard.press("ControlOrMeta+v");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".parts button")).toHaveCount(10);
+  });
+
+  test("puts a column on the label, by name or by hand", async ({ page }) => {
+    await openEditor(page);
+    // Let go over the big name, the column takes its place.
+    const award = await page.locator(".grid-name span").filter({ hasText: "Award" }).boundingBox();
+    if (!award) throw new Error("no column");
+    await page.mouse.move(award.x + 10, award.y + 8);
+    await page.mouse.down();
+    const over = await onLabel(page, 20, 20);
+    await page.mouse.move(over.x, over.y, { steps: 8 });
+    await expect(page.locator(".ghost")).toHaveText("Show Award here");
+    await shoot(page, "app-editor-column");
+    await page.mouse.up();
+    await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("{Award}");
+    await page.getByRole("button", { name: "Weight", exact: true }).first().click();
+    await page.getByRole("button", { name: "Put it on the label" }).click();
+    await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("{Weight}");
+    // A renamed column keeps its place in every text.
+    await page.locator(".grid").getByRole("button", { name: "Award" }).click();
+    await page.getByRole("button", { name: "Rename the column" }).click();
+    await page.getByRole("textbox", { name: "Name of the column" }).fill("Prize");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(side(page).getByRole("button", { name: "{Prize}" })).toBeVisible();
+  });
+
+  test("takes pictures, one for all or one for each row", async ({ page }) => {
+    await openEditor(page);
+    await files(page).setInputFiles([png(200, 120)]);
+    await expect(side(page).getByRole("heading", { name: "Picture" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choose another picture" })).toBeVisible();
+    await shoot(page, "app-editor-picture");
+    await page.keyboard.press("Delete");
+    // Files that carry the names of a column become a picture that changes.
+    await files(page).setInputFiles(["Leila Santos", "Rae Chen", "Tom Lee"].map((name) => png(60, 60, undefined, `${name}.png`)));
+    await expect(page.getByText("3 of 12 rows have their picture.")).toBeVisible();
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    expect(readPdf(bytes).pictures).toBe(3);
+  });
+
+  test("keeps designs for another day and another table", async ({ page }) => {
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "Name badge" }).click();
+    await side(page).getByRole("button", { name: "Save this one" }).click();
+    await page.getByRole("textbox", { name: "Name of the design" }).fill("Fair badges");
+    await page.getByRole("button", { name: "Save the design" }).click();
+    await expect(page.getByText("Saved “Fair badges”")).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.reload();
+    await settle(page, 900);
+    await side(page).getByRole("button", { name: "Price tag" }).click();
+    await side(page).getByRole("button", { name: "Fair badges", exact: true }).click();
+    await expect(side(page).getByRole("button", { name: "Ask me about {Jam}" })).toBeVisible();
+    await page.getByRole("button", { name: "Delete “Fair badges”" }).click();
+    await expect(side(page).getByRole("button", { name: "Fair badges", exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe("codes", () => {
+  test("a wrong check digit is found, shown and put right", async ({ page }) => {
+    await openEditor(page);
+    await cell(page, "Code", 3).fill("2000000000031");
+    await page.keyboard.press("Enter");
+    const verdict = page.getByRole("button", { name: "1 label needs a look" });
+    await verdict.click();
+    await shoot(page, "app-editor-findings");
+    await page.getByRole("button", { name: /Rae Chen/ }).click();
+    await expect(page.getByText("The last digit does not match: it should be 9.").first()).toBeVisible();
+    await shoot(page, "app-editor-code-wrong");
+    // The red button does not print rubbish without asking.
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.getByRole("dialog", { name: "Some codes cannot be printed" })).toBeVisible();
+    await page.getByRole("button", { name: "Show the first one" }).click();
+    await page.getByRole("button", { name: "Correct 1 check digit in the table" }).click();
+    await expect(cell(page, "Code", 3)).toHaveValue("2000000000039");
+    await expect(page.getByText("All 12 labels are ready")).toBeVisible();
+  });
+
+  test("changes from bars to QR and warns about red bars", async ({ page }) => {
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "{Code}" }).click();
+    await side(page).getByRole("button", { name: "Red", exact: true }).click();
+    await expect(page.getByRole("button", { name: "12 labels need a look" })).toBeVisible();
+    await side(page).getByRole("radio", { name: "QR" }).check({ force: true });
+    await expect(page.getByText("All 12 labels are ready")).toBeVisible();
+    expect(await position(page, "Width")).toBe(await position(page, "Height"));
+    await shoot(page, "app-editor-qr");
+  });
+});
+
+test.describe("sheets", () => {
+  test("goes around used places and prints copies and numbers", async ({ page }) => {
+    await openEditor(page);
+    await view(page, "Sheet").click();
+    await shoot(page, "app-sheet");
+    await page.getByRole("button", { name: /^Place 1,/ }).click();
+    await page.getByRole("button", { name: /^Place 4,/ }).click();
+    await expect(page.getByRole("button", { name: "Place 4, used" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Place 2, Leila Santos" })).toBeVisible();
+    await side(page).getByRole("textbox", { name: "Copies", exact: true }).fill("3");
+    await side(page).getByRole("textbox", { name: "Digits" }).fill("3");
+    await expect(page.getByText("From 001 to 036.")).toBeVisible();
+    await expect(page.getByText("36 labels, 4 sheets")).toBeVisible();
+    await shoot(page, "app-sheet-started");
+    const whole = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    expect(readPdf(whole.bytes).pages).toBe(4);
+    await page.getByRole("button", { name: "Next sheet" }).click();
+    await page.getByRole("button", { name: "Other downloads" }).click();
+    const single = await downloaded(page, () => page.getByRole("button", { name: "Download this sheet" }).click());
+    expect(single.name).toBe("The little jam fair Sheet 2.pdf");
+    expect(readPdf(single.bytes).pages).toBe(1);
+  });
+
+  test("describes a sheet that nobody sells", async ({ page }) => {
+    await openEditor(page);
+    await view(page, "Sheet").click();
+    await side(page).getByRole("button", { name: "Describe your own sheet" }).click();
+    const dialog = page.getByRole("dialog", { name: "Your own sheet" });
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Cellar shelves");
+    await dialog.getByRole("textbox", { name: "Labels side by side" }).fill("3");
+    await dialog.getByRole("textbox", { name: "Label width" }).fill("2.5 in");
+    await expect(dialog.getByText("mm wider than the paper.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Use this sheet" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Label width" }).fill("60");
+    await dialog.getByRole("button", { name: "Centre the labels on the paper" }).click();
+    await dialog.getByRole("textbox", { name: "Left edge to first label" }).focus();
+    await shoot(page, "app-sheet-own");
+    expect(await serious(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Use this sheet" }).click();
+    await expect(page.getByRole("button", { name: /^Place 15,/ })).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.reload();
+    await settle(page, 900);
+    await view(page, "Sheet").click();
+    await expect(side(page).getByRole("combobox", { name: "Label stock" })).toContainText("Cellar shelves");
+    await expect(side(page).getByRole("button", { name: "Change its measures" })).toBeVisible();
+  });
+
+  test("corrects what the printer does", async ({ page }) => {
+    await openEditor(page);
+    await view(page, "Sheet").click();
+    await side(page).getByRole("button", { name: "Match your printer" }).click();
+    const sheet = await downloaded(page, () => page.getByRole("button", { name: "Download the test sheet" }).click());
+    expect(readPdf(sheet.bytes).pages).toBe(1);
+    mkdirSync("e2e/.shots", { recursive: true });
+    writeFileSync("e2e/.shots/app-test-sheet.pdf", sheet.bytes);
+    await page.getByRole("textbox", { name: "Left edge of the paper to the cross" }).fill("21.5");
+    await page.getByRole("textbox", { name: "Length of the line to the side" }).fill("99.5");
+    await expect(page.getByText("Prints move by")).toBeVisible();
+    await shoot(page, "app-printer");
+    expect(await serious(page)).toEqual([]);
+    await page.getByRole("button", { name: "Correct my PDFs" }).click();
+    await expect(side(page).getByText("Corrected for this paper")).toBeVisible();
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    // The page is scaled by 100 / 99.5 and moved back.
+    expect(readPdf(bytes).contents[0]).toContain("1.005025 0 0 1.000000");
+  });
+});
+
+test.describe("tables", () => {
+  test("opens a file, and another design finds its columns", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    const rows = Array.from({ length: 1500 }, (_, index) => `Guest ${index + 1},Table ${1 + (index % 40)},G-${String(index + 1).padStart(5, "0")}`);
+    await files(page).setInputFiles(csv("Harvest_dinner.csv", `Guest,Table,Ticket no\n${rows.join("\n")}\n`));
+    await expect(page.getByText("Opened Harvest_dinner.csv")).toBeVisible();
+    await expect(cell(page, "Guest", 1)).toHaveValue("Guest 1");
+    await expect(page.locator(".source-name")).toContainText("1500 rows");
+    await page.waitForTimeout(500);
+    await shoot(page, "app-table-own");
+    // The last row is one key press away, and only a few rows are in the page.
+    await page.locator(".grid").evaluate((grid) => grid.scrollTo(0, grid.scrollHeight));
+    await expect(cell(page, "Guest", 1500)).toBeVisible();
+    expect(await page.locator(".grid tbody tr").count()).toBeLessThan(40);
+    await page.getByRole("searchbox", { name: "Find records" }).fill("table 40");
+    await expect(page.locator(".source-name")).toContainText("37 of 1500 rows are printed");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    const { name, bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    expect(name).toBe("Harvest dinner.pdf");
+    expect(readPdf(bytes).pages).toBe(150);
+    expect(problems).toEqual([]);
+  });
+
+  test("sorts, switches rows off and brings them back", async ({ page }) => {
+    await openEditor(page);
+    await page.locator(".grid").getByRole("button", { name: "Name", exact: true }).click();
+    await page.getByRole("button", { name: "Sort upwards" }).click();
+    await expect(page.locator(".grid tbody tr").first().getByRole("textbox").first()).toHaveValue("Dante Rossi");
+    await page.getByRole("checkbox", { name: "Print row 12" }).uncheck();
+    await expect(page.getByText("This row is switched off")).toHaveCount(0);
+    await cell(page, "Name", 12).focus();
+    await expect(page.getByText("This row is switched off, so it is not printed.")).toBeVisible();
+    await expect(page.locator(".source-name")).toContainText("11 of 12 rows are printed");
+    await shoot(page, "app-table-off");
+    await page.getByRole("button", { name: "Print it again" }).click();
+    await expect(page.getByText("All 12 labels are ready")).toBeVisible();
+  });
+
+  test("takes cells from a spreadsheet, and says so when a file is no table", async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole("button", { name: "Paste a table" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Paste a table or CSV" });
+    await dialog.getByRole("textbox", { name: "Table data" }).fill("Plant\tBed\nLeek\t1\nChard\t2\nSorrel\t2");
+    await expect(dialog.getByText("3 rows, 2 columns")).toBeVisible();
+    await shoot(page, "app-paste");
+    await dialog.getByRole("button", { name: "Use pasted data" }).click();
+    await expect(cell(page, "Plant", 3)).toHaveValue("Sorrel");
+    for (const [name, text, says] of [
+      ["empty.csv", "", "This table is empty."],
+      ["names-only.csv", "Name,City\n", "This table has column names but no rows yet."],
+      ["broken.xlsx", "this is no workbook", "broken.xlsx"],
+      ["odd.labelflow", "{}", "odd.labelflow is not a file from LabelFlow, or it is damaged."],
+    ] as const) {
+      await files(page).setInputFiles(csv(name, text));
+      await expect(page.getByRole("alert").filter({ hasText: says }).or(page.locator(".k-toast").filter({ hasText: says })).first()).toBeVisible();
+    }
+    await shoot(page, "app-wrong-file");
+    // The table that was open is still there.
+    await expect(cell(page, "Plant", 3)).toHaveValue("Sorrel");
+  });
+
+  test("pastes a block of cells and grows for it", async ({ page }) => {
+    await openEditor(page);
+    await cell(page, "Weight", 12).focus();
+    await page.evaluate(() => navigator.clipboard.writeText("1 kg\t2000000000121\textra\n2 kg\t2000000000138\tmore"));
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(cell(page, "Weight", 13)).toHaveValue("2 kg");
+    await expect(cell(page, "Column 6", 13)).toHaveValue("more");
+    await bar(page, "Undo").click();
+    await expect(cell(page, "Weight", 12)).toHaveValue("125 g");
+  });
+
+  test("saves the whole work as a file and opens it somewhere else", async ({ page, browser }) => {
+    await openEditor(page);
+    await files(page).setInputFiles([png(120, 80)]);
+    await cell(page, "Name", 1).fill("Travelling jar");
+    await page.keyboard.press("Enter");
+    await page.locator(".bar").getByRole("button", { name: "More", exact: true }).click();
+    const { name, bytes } = await downloaded(page, () => page.getByRole("button", { name: "Save the work as a file" }).click());
+    expect(name).toBe("The little jam fair.labelflow");
+    const other = await browser.newContext({ viewport: sizes.desktop });
+    const there = await other.newPage();
+    await openEditor(there);
+    await files(there).setInputFiles({ name, mimeType: "application/octet-stream", buffer: bytes });
+    await expect(cell(there, "Name", 1)).toHaveValue("Travelling jar");
+    await expect(there.locator(".parts button").filter({ hasText: "picture.png" })).toBeVisible();
+    await other.close();
+  });
+});
+
+test("is accessible with a part chosen, on the sheet and in the dark", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "{Name}" }).click();
+    expect(await serious(page)).toEqual([]);
+    await shoot(page, `app-editor-part-${theme}`);
+    await side(page).getByRole("button", { name: "Back to the whole label" }).click();
+    await side(page).getByRole("button", { name: "{Code}" }).click();
+    expect(await serious(page)).toEqual([]);
+    await view(page, "Sheet").click();
+    expect(await serious(page)).toEqual([]);
+    await shoot(page, `app-sheet-${theme}`);
+    await page.evaluate(() => indexedDB.databases().then((list) => list.forEach(({ name }) => name && indexedDB.deleteDatabase(name))));
+  }
+});
+
+test("holds at every width in between, and from right to left", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const [width, height] of [[1024, 768], [820, 1180], [768, 1024], [360, 740]] as const) {
+    await page.setViewportSize({ width, height });
+    await openEditor(page);
+    expect(await overflow(page), `at ${width}`).toEqual([]);
+    await shoot(page, `app-editor-${width}`);
+  }
+  for (const [lang, width, height] of [["ar", 1440, 900], ["ar", 390, 844], ["de", 1440, 900], ["de", 390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/editor/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page, 700);
+    expect(await overflow(page), `${lang} at ${width}`).toEqual([]);
+    await shoot(page, `app-editor-${lang}-${width}`);
+  }
+});

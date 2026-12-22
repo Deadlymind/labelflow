@@ -97,7 +97,10 @@ function drawPart(pen: Pen, part: Part, ready: Ready, values: Values, ruler: Rul
     });
   } else if (part.kind === "code") {
     const text = textIn(ready, part, values);
-    if (problemOf(part.code, text, part.level)) return drawBroken(pen, w, h);
+    if (problemOf(part.code, text, part.level)) {
+      drawBroken(pen, w, h);
+      return;
+    }
     const { rects, digits } = codeLayout(part, text);
     pen.rects(rects, part.colour);
     for (const digit of digits) pen.text(digit.text, digit.x, digit.y, digit.size, { font: "plain", weight: 500, colour: part.colour, align: "center", leftwards: false });
@@ -127,6 +130,12 @@ export type Finding = Problem & {
 
 const mm = (value: number) => Number(value.toFixed(value < 1 ? 2 : 1));
 
+/** Scanners in shops see with red light, where red ink looks like white paper. Phones only need it to be dark. */
+export function tooPale(code: CodePart["code"], colour: string): boolean {
+  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16) / 255);
+  return code === "qr" ? 0.3 * red + 0.59 * green + 0.11 * blue > 0.5 : red > 0.5;
+}
+
 /** Everything about one label that will not come out right. */
 export function inspect(ready: Ready, values: Values, ruler: Ruler, hasPicture?: (key: string) => boolean): Finding[] {
   const found: Finding[] = [];
@@ -138,6 +147,7 @@ export function inspect(ready: Ready, values: Values, ruler: Ruler, hasPicture?:
         found.push({ ...problem, part: part.id, weight: "stop" });
         continue;
       }
+      if (tooPale(part.code, part.colour)) found.push({ part: part.id, weight: "look", text: part.code === "qr" ? "This colour is too light for a code. Choose a darker one." : "Shop scanners see with red light, so they cannot read bars in this colour. Black, blue and green work." });
       const { module } = codeLayout(part, text);
       if (module < finest[part.code] - 0.001) found.push({ part: part.id, weight: "look", text: "The bars are {width} mm thin. Scanners like {needed} mm or more: make the code larger.", values: { width: mm(module), needed: finest[part.code] } });
     } else if (part.kind === "text") {
