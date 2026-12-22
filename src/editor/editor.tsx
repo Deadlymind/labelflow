@@ -182,8 +182,8 @@ export function Editor() {
         }}
       >
         <Toolbar title={plan.title} name={project.name} onName={(name) => act.settings({ name })} doc={doc} draft={draft} worth={doc.canUndo || draft.savedAt !== null} tab={tab} onTab={go}>
-          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier ? () => void openEarlier() : undefined} onNew={again} sheets={sheets} onSheet={() => out.ask(sheetNow)} busy={!!out.progress || nothing !== undefined} />
-          <Export title={plan.title} progress={out.progress} waiting={out.waiting} nothing={nothing} sheets={sheets} onDownload={() => out.ask()} onSheet={() => out.ask(sheetNow)} onCancel={out.cancel} make={out.file} />
+          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier ? () => void openEarlier() : undefined} onNew={again} sheets={sheets} onSheet={() => out.ask(sheetNow)} busy={out.busy || nothing !== undefined} />
+          <Export title={plan.title} busy={out.busy} meter={out.meter} waiting={out.waiting} nothing={nothing} sheets={sheets} onDownload={() => out.ask()} onSheet={() => out.ask(sheetNow)} onCancel={out.cancel} make={out.file} />
         </Toolbar>
 
         <Rail onAdd={(tool) => parts.use(tool)} carry={carry.start} />

@@ -6,8 +6,10 @@ import type { Pen } from "./draw";
 const ascii = new TextEncoder();
 
 async function deflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const packed = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
-  return new Uint8Array(await new Response(packed).arrayBuffer());
+  const { readable, writable } = new CompressionStream("deflate");
+  const writer = writable.getWriter();
+  const [packed] = await Promise.all([new Response(readable).arrayBuffer(), writer.write(bytes), writer.close()]);
+  return new Uint8Array(packed);
 }
 
 /** Four decimals of a millimetre are far below what a printer can place. */
@@ -49,10 +51,9 @@ export class PdfFile {
     return id;
   }
 
-  /** A black and white picture that lets the current colour through where a bit is 1. */
-  async mask(width: number, height: number, bits: Uint8Array<ArrayBuffer>): Promise<number> {
-    const data = await deflate(bits);
-    return this.#object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ImageMask true /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode /Length ${data.length} >>`, data);
+  /** A picture packed by `packInk`. It takes on the current colour where there is ink, and lets everything else through. */
+  mask(width: number, height: number, ink: Uint8Array<ArrayBuffer>): number {
+    return this.#object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ImageMask true /BitsPerComponent 1 /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns ${width} /Rows ${height} >> /Length ${ink.length} >>`, ink);
   }
 
   /** A colour picture, with an optional layer of transparency. One byte for each value. */

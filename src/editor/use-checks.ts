@@ -5,6 +5,7 @@ import { ruler } from "@/label/canvas";
 import type { Ready } from "@/label/draw";
 import { fieldsOf, type Numbering, numberAt } from "@/label/fields";
 import { type Finding, inspect } from "@/label/inspect";
+import { pause } from "@/label/pause";
 import { pictureOf } from "@/label/pictures";
 import type { Job } from "@/label/place";
 import { useFonts, usePictures } from "@/ui/label-canvas";
@@ -35,25 +36,31 @@ export function useChecks(ready: Ready, jobs: readonly Job[], numbering: Numberi
   const pictures = usePictures();
   // biome-ignore lint/correctness/useExhaustiveDependencies: letters and pictures that arrive change what fits
   useEffect(() => {
-    let timer = 0;
-    let at = 0;
+    let over = false;
     let looked = 0;
     const flawed: { index: number; found: Finding[] }[] = [];
-    const work = () => {
-      const until = performance.now() + 8;
-      for (; at < jobs.length && performance.now() < until; at += 1) {
+    const work = async () => {
+      let until = performance.now() + 8;
+      for (let at = 0; at < jobs.length; at += 1) {
         const { row, copy } = jobs[at];
         if (copy) continue;
+        if (performance.now() > until) {
+          await pause();
+          if (over) return;
+          until = performance.now() + 8;
+        }
         looked += 1;
         const found = inspect(ready, { cells: row.cells, number: numberAt(numbering, at) }, ruler, pictureOf);
         if (found.length) flawed.push({ index: at, found });
       }
-      if (at < jobs.length) timer = window.setTimeout(work);
-      else setChecks({ busy: false, count: jobs.length, ...sumUp(ready, jobs, flawed, looked) });
+      setChecks({ busy: false, count: jobs.length, ...sumUp(ready, jobs, flawed, looked) });
     };
     setChecks((old) => (old.busy ? old : { ...old, busy: true }));
-    timer = window.setTimeout(work, 240);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => void work(), 240);
+    return () => {
+      over = true;
+      window.clearTimeout(timer);
+    };
   }, [ready, jobs, numbering, fonts, pictures]);
   return checks;
 }

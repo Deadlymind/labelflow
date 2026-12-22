@@ -9,19 +9,48 @@ import type { PrintJob } from "@/label/print";
 import { reasonOf } from "@/ui/words";
 import type { Checks } from "./use-checks";
 
-export type Progress = { done: number; all: number };
+type Progress = { done: number; all: number };
+/** How far the PDF is. It changes many times a second, so only the button that shows it is drawn again, not the whole editor. */
+export class Meter {
+  #now: Progress = { done: 0, all: 0 };
+  #listeners = new Set<() => void>();
+  now = () => this.#now;
+  watch = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+  set(next: Progress) {
+    this.#now = next;
+    for (const listener of this.#listeners) listener();
+  }
+}
 
 export const crossedOut = (count: number) => plural(count, "{count} label would come out with a crossed-out box instead of its code.", "{count} labels would come out with a crossed-out box instead of their code.");
 
 /** `onBroken` is called instead of saving when the codes of some labels cannot be printed. */
 export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: readonly number[], sheet?: number) => void) {
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [meter] = useState(() => new Meter());
   const running = useRef<AbortController | null>(null);
   const latest = useRef(job);
   useEffect(() => {
     latest.current = job;
   });
   useEffect(() => () => running.current?.abort(), []);
+
+  const begin = () => {
+    const control = new AbortController();
+    running.current = control;
+    meter.set({ done: 0, all: 0 });
+    setBusy(true);
+    return control;
+  };
+  const end = () => {
+    running.current = null;
+    setBusy(false);
+  };
 
   const make = async (sheet?: number, signal?: AbortSignal): Promise<Blob> => {
     // A cell that is still being typed in belongs on the label too.
@@ -36,16 +65,14 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: read
         // Sixty times a second is more than anybody can read.
         if (done !== all && performance.now() - shown < 60) return;
         shown = performance.now();
-        setProgress({ done, all });
+        meter.set({ done, all });
       },
     });
   };
 
   const download = async (sheet?: number) => {
     if (running.current) return;
-    const control = new AbortController();
-    running.current = control;
-    setProgress({ done: 0, all: 0 });
+    const control = begin();
     try {
       const blob = await make(sheet, control.signal);
       const { title } = latest.current;
@@ -54,8 +81,7 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: read
       if (error instanceof DOMException && error.name === "AbortError") toast.info(t("Export cancelled."), { id: "saved" });
       else toast.error(reasonOf(error, "The PDF could not be made. Try fewer labels at a time, or close other tabs first."), { id: "saved" });
     } finally {
-      running.current = null;
-      setProgress(null);
+      end();
     }
   };
 
@@ -84,10 +110,11 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: read
   });
 
   return {
-    progress,
+    busy,
+    meter,
     waiting: asked !== null,
     ask: (sheet?: number) => {
-      if (progress || asked || !job.jobs.length) return;
+      if (busy || asked || !job.jobs.length) return;
       if (document.activeElement instanceof HTMLElement && isWriting(document.activeElement)) document.activeElement.blur();
       setTimeout(() => setAsked({ sheet }));
     },
@@ -96,16 +123,13 @@ export function useExport(job: PrintJob, checks: Checks, onBroken: (labels: read
     cancel: () => (asked ? setAsked(null) : running.current?.abort()),
     /** The same file for another app. */
     file: async (): Promise<File> => {
-      const control = new AbortController();
-      running.current = control;
-      setProgress({ done: 0, all: 0 });
+      const control = begin();
       try {
         const file = new File([await make(undefined, control.signal)], fileName(latest.current.title, "pdf"), { type: "application/pdf" });
         if (checks.stops.length) toast.error(crossedOut(checks.stops.length), { id: "saved" });
         return file;
       } finally {
-        running.current = null;
-        setProgress(null);
+        end();
       }
     },
   };

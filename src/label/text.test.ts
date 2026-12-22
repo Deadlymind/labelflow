@@ -56,8 +56,8 @@ describe("scripts that reach further than Latin letters", () => {
     const set = setText({ text, font: "narrow", size: 21.17, w: 89.1, h: 13.9, wrap: false, stand: "top", ...more }, measure, 1);
     return { from: set.first - up * set.size, to: set.first + (set.lines.length - 1) * set.step + down * set.size, set };
   };
-  /** What stands below a name on the product label starts here. */
-  const next = 18.6;
+  /** What stands below a name on the product label starts at 18.6 mm, and air belongs between the two. */
+  const next = 18.6 - 1.5;
 
   it.each([
     ["Arabic", "سامي بلحاج", 0.714, 0.421],

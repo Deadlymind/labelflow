@@ -115,6 +115,11 @@ test("works with the keyboard alone", async ({ page }) => {
   await expect(side(page).getByRole("heading", { name: "Designs" })).toBeVisible();
   const { bytes } = await downloaded(page, () => page.keyboard.press("ControlOrMeta+s"));
   expect(readPdf(bytes).pages).toBe(2);
+  // The button goes away while it works, and the focus is back on it afterwards.
+  const download = page.getByRole("button", { name: "Download PDF" });
+  await download.focus();
+  await downloaded(page, () => page.keyboard.press("Enter"));
+  await expect(download).toBeFocused();
 });
 
 test("takes along what was typed on the home page", async ({ page }) => {

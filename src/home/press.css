@@ -161,6 +161,8 @@
 }
 .press-case span {
   writing-mode: vertical-rl;
+  /* From right to left it would start at the lower end, where the button covers it. */
+  direction: ltr;
   font: 900 calc(12.5 * var(--mm)) / 1 var(--narrow);
   color: #f2c36b;
 }

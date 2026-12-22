@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Design } from "./design";
 import { drawLabel, prepare } from "./draw";
+import { packInk } from "./fax";
 import { figure, PdfFile, pdfPen } from "./pdf";
 
 const text = async (blob: Blob) => new TextDecoder("latin1").decode(await blob.arrayBuffer());
@@ -25,7 +26,7 @@ const none = { text: () => undefined, picture: () => undefined };
 describe("the PDF file", () => {
   it("has a table of contents that points at every object", async () => {
     const file = new PdfFile();
-    const mask = await file.mask(8, 1, Uint8Array.from([0b10101010]));
+    const mask = file.mask(8, 1, packInk(Int32Array.from([-1, 0, -1, 0, -1, 0, -1, 0]), 8, 1));
     await file.page(210, 297, "0 g 0 0 1 1 re f\n", new Map([["T1", mask]]));
     await file.page(210, 297, "", new Map());
     const whole = await text(file.finish({ title: "Größe 漢字", language: "de", now: new Date("2026-05-04T03:02:01Z") }));

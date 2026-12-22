@@ -1,12 +1,12 @@
 "use client";
 import { ChevronDown, Download, Ellipsis, FileDown, FolderOpen, History, Redo2, RotateCcw, Undo2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { type Draft, fileName, type History as Steps, SendMenu } from "@/kit";
 import { Menu, MenuItem } from "@/ui/menu";
 import type { Tab } from "./bench";
 import type { Project } from "./project";
-import type { Progress } from "./use-export";
+import type { Meter } from "./use-export";
 
 type Props = {
   title: string;
@@ -111,9 +111,28 @@ export function MoreMenu({ onOpen, onFile, onEarlier, onNew, sheets, onSheet, bu
   );
 }
 
+/** What stands in the place of the red button while a PDF is being made. */
+function Printing({ meter, waiting, onCancel }: { meter: Meter; waiting: boolean; onCancel: () => void }) {
+  const { done, all } = useSyncExternalStore(meter.watch, meter.now, meter.now);
+  return (
+    <div className="press-busy">
+      <span className="press-fill" style={{ transform: `scaleX(${!waiting && all ? done / all : 0})` }} />
+      <p role="status" translate="no">
+        {waiting ? t("Checking the labels…") : all ? t("{done} of {all} labels", { done, all }) : t("Preparing…")}
+      </p>
+      <button type="button" aria-label={t("Cancel export")} title={t("Cancel export")} onClick={onCancel}>
+        <X size={20} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 type ExportProps = {
   title: string;
-  progress: Progress | null;
+  /** A PDF is being made, and this is how far it is. */
+  busy: boolean;
+  meter: Meter;
+  /** The labels are still being looked at. */
   waiting: boolean;
   /** Why there is nothing to download, if so. */
   nothing: string | undefined;
@@ -125,37 +144,47 @@ type ExportProps = {
 };
 
 /** The red button. It stays where it is, and says how far it is while it works. */
-export function Export({ title, progress, waiting, nothing, sheets, onDownload, onSheet, onCancel, make }: ExportProps) {
-  if (progress || waiting) {
-    const { done, all } = progress ?? { done: 0, all: 0 };
-    return (
-      <div className="press-busy">
-        <span className="press-fill" style={{ transform: `scaleX(${all ? done / all : 0})` }} />
-        <p role="status" translate="no">
-          {waiting ? t("Checking the labels…") : all ? t("{done} of {all} labels", { done, all }) : t("Preparing…")}
-        </p>
-        <button type="button" aria-label={t("Cancel export")} title={t("Cancel export")} onClick={onCancel}>
-          <X size={20} strokeWidth={2.5} aria-hidden="true" />
-        </button>
-      </div>
-    );
-  }
+export function Export({ title, busy, meter, waiting, nothing, sheets, onDownload, onSheet, onCancel, make }: ExportProps) {
+  const place = useRef<HTMLDivElement>(null);
+  const working = busy || waiting;
+  // One takes the place of the other while the focus is on it. Without help, people who use the keyboard would start again at the top of the page.
+  const focused = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the change from one to the other matters
+  useEffect(() => {
+    if (focused.current && document.activeElement === document.body) place.current?.querySelector<HTMLElement>(".press-main, .press-busy button")?.focus({ preventScroll: true });
+  }, [working]);
   return (
-    <div className="press-group">
-      <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" disabled={nothing !== undefined} />
-      <div className="press-button">
-        <button type="button" className="press-main" disabled={nothing !== undefined} title={nothing} onClick={onDownload}>
-          <Download size={20} strokeWidth={2.25} aria-hidden="true" />
-          <span>Download PDF</span>
-        </button>
-        {sheets > 1 && (
-          <Menu className="press-more" side="end" name={t("Other downloads")} disabled={nothing !== undefined} button={<ChevronDown size={20} strokeWidth={2.5} aria-hidden="true" />}>
-            <MenuItem icon={<Download size={18} />} onClick={onSheet}>
-              Download this sheet
-            </MenuItem>
-          </Menu>
-        )}
-      </div>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only notices whether one of the buttons inside has the focus
+    <div
+      ref={place}
+      className="press-place"
+      onFocus={() => {
+        focused.current = true;
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget) focused.current = false;
+      }}
+    >
+      {working ? (
+        <Printing meter={meter} waiting={waiting} onCancel={onCancel} />
+      ) : (
+        <div className="press-group">
+          <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" disabled={nothing !== undefined} />
+          <div className="press-button">
+            <button type="button" className="press-main" disabled={nothing !== undefined} title={nothing} onClick={onDownload}>
+              <Download size={20} strokeWidth={2.25} aria-hidden="true" />
+              <span>Download PDF</span>
+            </button>
+            {sheets > 1 && (
+              <Menu className="press-more" side="end" name={t("Other downloads")} disabled={nothing !== undefined} button={<ChevronDown size={20} strokeWidth={2.5} aria-hidden="true" />}>
+                <MenuItem icon={<Download size={18} />} onClick={onSheet}>
+                  Download this sheet
+                </MenuItem>
+              </Menu>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

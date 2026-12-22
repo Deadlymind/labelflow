@@ -5,7 +5,9 @@ import { fontAt, fontsFor, ruler as screenRuler } from "./canvas";
 import { type Correction, isStraight, targetFor } from "./calibrate";
 import type { FontId } from "./design";
 import { drawLabel, type Ready, type Ruler, textIn, type Values } from "./draw";
+import { packInk } from "./fax";
 import { numberAt, type Numbering } from "./fields";
+import { pause } from "./pause";
 import { PdfFile, pdfPen, type Stamps } from "./pdf";
 import { pictureOf } from "./pictures";
 import { type Job, onSheet, sheetsFor } from "./place";
@@ -36,13 +38,15 @@ function slicer(signal?: AbortSignal) {
   return async () => {
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
     if (performance.now() - last < 12) return;
-    await new Promise((resolve) => setTimeout(resolve));
+    await pause();
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
     last = performance.now();
   };
 }
 
-type Stamp = { name: string; id: Promise<number>; left: number; top: number; w: number; h: number };
+/** The number of an object in the file, now or as soon as it is packed. */
+type Id = number | Promise<number>;
+type Stamp = { name: string; id: Id; left: number; top: number; w: number; h: number };
 
 /** Turns texts and pictures into objects of the file. The same text is written once. */
 function press(file: PdfFile) {
@@ -50,7 +54,7 @@ function press(file: PdfFile) {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new LabelError("This browser does not let the page draw. Try another browser.");
   const texts = new Map<string, Stamp | null>();
-  const pictures = new Map<string, { name: string; id: Promise<number>; w: number; h: number }>();
+  const pictures = new Map<string, { name: string; id: Id; w: number; h: number }>();
   let count = 0;
 
   const draw = (text: string, size: number, font: FontId, weight: number, align: CanvasTextAlign, leftwards: boolean): Stamp | null => {
@@ -75,17 +79,13 @@ function press(file: PdfFile) {
     context.translate(left * scale + 2, up * scale + 2);
     context.scale((size / 100) * scale, (size / 100) * scale);
     context.fillText(text, 0, 0);
-    const pixels = context.getImageData(0, 0, w, h).data;
+    const { data } = context.getImageData(0, 0, w, h);
     count += 1;
     const place = { name: `T${count}`, left: -left - 2 / scale, top: -up - 2 / scale, w: w / scale, h: h / scale };
-    if (coloured) return { ...place, id: file.picture(w, h, ...split(pixels)) };
-    const wide = Math.ceil(w / 8);
-    const bits = new Uint8Array(wide * h);
-    for (let y = 0, at = 3; y < h; y += 1) for (let x = 0; x < w; x += 1, at += 4) if (pixels[at] > 127) bits[y * wide + (x >> 3)] |= 128 >> (x & 7);
-    return { ...place, id: file.mask(w, h, bits) };
+    return { ...place, id: coloured ? file.picture(w, h, ...split(data)) : file.mask(w, h, packInk(new Int32Array(data.buffer), w, h)) };
   };
 
-  const stamps: Stamps & { used: Map<string, Promise<number>> } = {
+  const stamps: Stamps & { used: Map<string, Id> } = {
     used: new Map(),
     text: (text, x, y, size, { font, weight, align, leftwards }) => {
       const key = JSON.stringify([text, Math.round(size * 1000), font, weight, align, leftwards]);

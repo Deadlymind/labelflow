@@ -123,6 +123,10 @@
   gap: 10px;
   flex: none;
 }
+/* Only there to notice the focus */
+.press-place {
+  display: contents;
+}
 .press-button {
   display: flex;
   border-radius: 7px;

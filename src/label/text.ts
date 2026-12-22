@@ -80,8 +80,8 @@ export function setText({ text, font, size, w, h, wrap, stand }: Wish, measure: 
     const at = h / tallness(shape, count);
     if (!script) return at;
     // Latin capitals may fill the whole box, and the few letters that hang down reach out of it. Designs leave room
-    // for that. Scripts in which many letters hang down get just as much room, and no more.
-    const reach = Math.max(h, (tallness(latin, count) + latin.drop) * Math.min(size, h / tallness(latin, count)));
+    // for that. Scripts in which most letters hang down get half of that room, or they would crowd the next line.
+    const reach = Math.max(h, (tallness(latin, count) + latin.drop / 2) * Math.min(size, h / tallness(latin, count)));
     return Math.min(at, reach / (tallness(script, count) + script.drop));
   };
   const fits = (lines: readonly string[], at: number) => longest(lines) * at <= w + 0.001 && at <= largest(lines.length) + 0.001;
