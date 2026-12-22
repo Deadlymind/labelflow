@@ -67,10 +67,44 @@
   --k-on-accent: #1e1808;
   color-scheme: dark;
 }
-/* Sofia Sans has no Vietnamese. One typeface for the whole word reads better than two. */
+/*
+ * Two languages need more than Sofia Sans gives by itself. The adjustments are said to every element, because each
+ * "font" sets them back, but not to a canvas: what it draws is up to the pen.
+ *
+ * It has no Vietnamese, and one typeface for the whole word reads better than two. These come to the same height, so that
+ * every layout holds.
+ */
 :root[lang="vi"] {
-  --plain: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --narrow: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  --plain: "Loadout Script", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --narrow: var(--font-narrow-too), "Loadout Script", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+:root[lang="vi"] :not(canvas) {
+  font-size-adjust: cap-height 0.655 !important;
+}
+/* Accents stand on accents. */
+:root[lang="vi"] :is(h1, h2, h3) {
+  line-height: 1.08;
+}
+/*
+ * And its Cyrillic letters are Bulgarian unless a text is marked as Russian, so Ukrainian pages and names in a table ask
+ * for the Russian ones. Languages with other scripts keep the rules of their own typefaces.
+ */
+:root:not([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="vi"]) :not(canvas) {
+  font-language-override: "RUS" !important;
+}
+canvas {
+  font-language-override: normal;
+  font-size-adjust: none;
+}
+/* Where a browser can't be asked, Ukrainian has the typefaces of the device. */
+@supports not (font-language-override: "RUS") {
+  :root[lang="uk"] {
+    --plain: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --narrow: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  }
+  :root[lang="uk"] :not(canvas) {
+    font-size-adjust: cap-height 0.655 !important;
+  }
 }
 
 /* In these languages words have a typeface of their own. Numbers and Latin names stay in ours. */

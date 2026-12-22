@@ -1,9 +1,8 @@
 // Puts labels on sheets and writes the PDF. Letters become black and white
 // pictures at 600 dots per inch, which is as sharp as label printers get; codes,
 // lines and boxes stay shapes. The work is cut into slices, so the page stays alive.
-import { fontAt, fontsFor, ruler as screenRuler } from "./canvas";
+import { fontsFor, ruler as screenRuler, setFace } from "./canvas";
 import { type Correction, isStraight, targetFor } from "./calibrate";
-import type { FontId } from "./design";
 import { drawLabel, type Ready, type Ruler, textIn, type Values } from "./draw";
 import { packInk } from "./fax";
 import { numberAt, type Numbering } from "./fields";
@@ -13,7 +12,7 @@ import { pictureOf } from "./pictures";
 import { type Job, onSheet, sheetsFor } from "./place";
 import { LabelError } from "./problem";
 import { cornerOf, type Stock } from "./stock";
-import { readsLeftwards, wrapLine } from "./text";
+import { type Face, faceFor, readsLeftwards, wrapLine } from "./text";
 
 export type PrintJob = {
   ready: Ready;
@@ -57,9 +56,9 @@ function press(file: PdfFile) {
   const pictures = new Map<string, { name: string; id: Id; w: number; h: number }>();
   let count = 0;
 
-  const draw = (text: string, size: number, font: FontId, weight: number, align: CanvasTextAlign, leftwards: boolean): Stamp | null => {
+  const draw = (text: string, size: number, font: Face, weight: number, align: CanvasTextAlign, leftwards: boolean): Stamp | null => {
     const set = () => {
-      context.font = fontAt(font, weight, 100);
+      setFace(context, font, weight, text);
       context.direction = leftwards ? "rtl" : "ltr";
       context.textAlign = align;
       context.textBaseline = "alphabetic";
@@ -168,7 +167,11 @@ export async function makePdf(job: PrintJob, ruler: Ruler, { sheet, signal, onPr
   const rows = [...new Map(jobs.map((one, index) => [one.row, index])).values()];
   await fontsFor(
     ready.design.parts.flatMap((part) => {
-      if (part.kind === "text") return rows.map((index) => ({ font: part.font, weight: part.weight, text: textIn(ready, part, valuesOf(jobs[index], index, numbering)) }));
+      if (part.kind === "text")
+        return rows.map((index) => {
+          const text = textIn(ready, part, valuesOf(jobs[index], index, numbering)).normalize("NFC");
+          return { font: faceFor(part.font, text), weight: part.weight, text };
+        });
       return part.kind === "code" && part.readable ? [{ font: "plain" as const, weight: 500, text: "0123456789 ABCxyz" }] : [];
     }),
   );
@@ -203,7 +206,8 @@ export async function makePdf(job: PrintJob, ruler: Ruler, { sheet, signal, onPr
 export async function makeTestSheet(stock: Stock, words: { title: string; lines: readonly string[] }, language: string): Promise<Blob> {
   const file = new PdfFile();
   const stamps = press(file);
-  await fontsFor([{ font: "plain", weight: 700, text: words.title }, ...words.lines.map((text) => ({ font: "plain" as const, weight: 500, text }))]);
+  const font = faceFor("plain", [words.title, ...words.lines].join());
+  await fontsFor([{ font, weight: 700, text: words.title }, ...words.lines.map((text) => ({ font, weight: 500, text }))]);
   const { pen, content } = pdfPen(stamps);
   const { w, h } = stock.page;
   const target = targetFor(stock.page);
@@ -213,7 +217,7 @@ export async function makeTestSheet(stock: Stock, words: { title: string; lines:
     pen.box({ ...corner, w: stock.w, h: stock.h }, { fill: null, colour: "#b0b0b0", thick: 0.15, round: stock.round, oval: false });
   }
   const ink = { colour: "#000000", thick: 0.2, dash: "solid" } as const;
-  const plain = { font: "plain", colour: "#000000", align: "left", leftwards: false } as const;
+  const plain = { font, colour: "#000000", align: "left", leftwards: false } as const;
   // The arms of the cross end where the measured lines end. Short arms on the other side make it a cross.
   const short = Math.min(8, left, top) * 0.8;
   pen.stroke([left - short, top], [left + across, top], ink);
@@ -225,7 +229,7 @@ export async function makeTestSheet(stock: Stock, words: { title: string; lines:
   for (let mm = 10; mm <= down; mm += 10) pen.text(String(mm), left + 4.4, top + mm + 0.85, 2.4, { ...plain, weight: 500 });
   if (across >= 100) {
     const wide = Math.min(w - 44, 150);
-    const lines = words.lines.flatMap((text) => wrapLine(text, (wide - 8) / 4, screenRuler("plain", 500)));
+    const lines = words.lines.flatMap((text) => wrapLine(text, (wide - 8) / 4, screenRuler(font, 500)));
     const box = { x: 34, y: 42, w: wide, h: 14 + lines.length * 6.4 };
     pen.rects([box], "#ffffff");
     [words.title, ...lines].forEach((line, index) => {

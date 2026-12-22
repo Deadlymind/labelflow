@@ -34,8 +34,8 @@ function lookAt(ready: Ready, part: Part, values: Values, ruler: Ruler, pictures
   const text = textIn(ready, part, values);
   if (part.kind === "text") {
     if (!text.trim()) return { text };
-    const { lines, size, top, first, step, spills } = settingOf(part, text, ruler);
-    const wide = Math.max(...lines.map(ruler(part.font, part.weight))) * size;
+    const { font, lines, size, top, first, step, spills } = settingOf(part, text, ruler);
+    const wide = Math.max(...lines.map(ruler(font, part.weight))) * size;
     return { text, spills, ink: turned(part, { x: part.align === "left" ? 0 : part.align === "center" ? (w - wide) / 2 : w - wide, y: top, w: wide, h: first - top + (lines.length - 1) * step }) };
   }
   if (part.kind === "code") return { text, ink: turned(part, codeBox(part)) };

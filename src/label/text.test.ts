@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readsLeftwards, setText, shapes, wrapLine } from "./text";
+import { faceFor, readsLeftwards, setText, shapes, wrapLine } from "./text";
 
 /** A pretend typeface: every letter is half as wide as it is tall. */
 const measure = (text: string) => text.length / 2;
@@ -75,6 +75,22 @@ describe("scripts that reach further than Latin letters", () => {
     expect(set.spills).toBe(false);
   });
 
+  it("leaves room for Vietnamese accents that stand on accents", () => {
+    const font = faceFor("narrow", "Nguyễn Mai Chi");
+    expect(font).toBe("narrowToo");
+    const small = reach("Nguyễn Mai Chi", 0.933, 0.211, { font, w: 200 });
+    expect(small.from).toBeGreaterThan(0);
+    expect(small.to).toBeLessThan(next);
+    // Not much smaller than Latin names: 0.655 of 21.17 is how high their capitals stand.
+    expect(small.set.size * shapes.narrowToo.cap).toBeGreaterThan(11.5);
+    const large = reach("NGUYỄN MAI CHI", 1.133, 0.01, { font, w: 200 });
+    expect(large.from).toBeGreaterThan(0);
+    expect(large.to).toBeLessThan(next);
+    // In the middle stand the capitals, as long as the accents stay inside.
+    const { set } = reach("Nguyễn Mai Chi", 0.933, 0.211, { font, stand: "middle", size: 8 });
+    expect(set.top + (shapes.narrowToo.cap * set.size) / 2).toBeCloseTo(13.9 / 2, 5);
+  });
+
   it("puts them in the middle with everything that hangs down", () => {
     const { from, to } = reach("سامي بلحاج", 0.74, 0.42, { stand: "middle", size: 6 });
     expect(from).toBeCloseTo(13.9 - to, 5);
@@ -85,6 +101,15 @@ describe("scripts that reach further than Latin letters", () => {
     expect(set.size).toBeCloseTo(21.17, 5);
     expect(set.first).toBeCloseTo(shapes.narrow.cap * 21.17, 5);
   });
+});
+
+it("changes the typeface for a whole text when it lacks a letter", () => {
+  expect(["Trần Minh Quân", "Vũ Hoàng Nam", "Đỗ Ngọc Lan", "Oluwaṣeun", "Ŝanĝo"].map((name) => faceFor("plain", name))).toEqual(Array(5).fill("plainToo"));
+  // The same letters written as a base and its accents.
+  expect(faceFor("hand", "Nguyễn".normalize("NFD"))).toBe("handToo");
+  // These are complete, or have the letters themselves.
+  expect(["Łukasz Żółć", "Çelik Yıldız", "GROẞE Straße", "Ștefan", "Дмитрий", "鈴木 聡"].map((name) => faceFor("narrow", name))).toEqual(Array(6).fill("narrow"));
+  expect(faceFor("serif", "Trần")).toBe("serif");
 });
 
 it("finds the reading direction by the first letter", () => {

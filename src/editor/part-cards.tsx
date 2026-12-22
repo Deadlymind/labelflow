@@ -33,6 +33,7 @@ import { change, type CodePart, type Design, type Edge, fonts, type LinePart, li
 import { settingOf, textIn } from "@/label/draw";
 import { fieldsOf } from "@/label/fields";
 import { hasPicture, pictureOf } from "@/label/pictures";
+import { faceFor } from "@/label/text";
 import { Check, Choice, ColourField, NumberField, Pick, SliderField } from "@/ui/field";
 import { useFonts, usePictures } from "@/ui/label-canvas";
 import { explain, figure } from "@/ui/words";
@@ -104,7 +105,7 @@ function TextCard({ part }: { part: TextPart }) {
               return (
                 <label key={font} title={name} translate="no">
                   <input type="radio" name="face" checked={part.font === font} aria-label={name} onChange={() => edit({ font, weight: Math.min(weights[1], Math.max(weights[0], part.weight)) })} />
-                  <span style={{ fontFamily: families[font], fontWeight: Math.min(weights[1], 800) }}>Ag</span>
+                  <span style={{ fontFamily: families[faceFor(font, "")], fontWeight: Math.min(weights[1], 800) }}>Ag</span>
                 </label>
               );
             })}

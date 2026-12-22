@@ -2,11 +2,11 @@
 // people see is what they print. Everything is in mm.
 import { encode, problemOf } from "./codes";
 import { runsOf } from "./codes/qr";
-import { type CodePart, type Design, type FontId, type Part, point, type Rect, type TextPart } from "./design";
+import { type CodePart, type Design, type Part, point, type Rect, type TextPart } from "./design";
 import { compile, type Filled } from "./fields";
-import { type Measure, readsLeftwards, setText } from "./text";
+import { type Face, faceFor, type Measure, readsLeftwards, setText } from "./text";
 
-type Lettering = { font: FontId; weight: number; colour: string };
+type Lettering = { font: Face; weight: number; colour: string };
 /** Something that can draw: a canvas on the screen, or a page of a PDF. */
 export type Pen = {
   /** Many rectangles as one shape, such as the bars of a code. */
@@ -21,7 +21,7 @@ export type Pen = {
 };
 
 /** Measures a text set at size 1. */
-export type Ruler = (font: FontId, weight: number) => Measure;
+export type Ruler = (font: Face, weight: number) => Measure;
 
 /** A design made ready for a table: the texts know their columns. */
 export type Ready = { design: Design; texts: ReadonlyMap<string, Filled> };
@@ -44,7 +44,12 @@ const smallestType = 4 * point;
 /** The size of the contents of a part, before it is turned. */
 export const inner = (part: Part) => (part.turn === 90 || part.turn === 270 ? { w: part.h, h: part.w } : { w: part.w, h: part.h });
 
-export const settingOf = (part: TextPart, text: string, ruler: Ruler) => setText({ text, font: part.font, size: part.size * point, wrap: part.wrap, stand: part.stand, ...inner(part) }, ruler(part.font, part.weight), smallestType);
+export function settingOf(part: TextPart, words: string, ruler: Ruler) {
+  // Some files write a letter and its accent as two signs. Typefaces know the two better as one.
+  const text = words.normalize("NFC");
+  const font = faceFor(part.font, text);
+  return { font, ...setText({ text, font, size: part.size * point, wrap: part.wrap, stand: part.stand, ...inner(part) }, ruler(font, part.weight), smallestType) };
+}
 
 /** Where the bars, the digits and the modules of a code go inside its box, and how many modules beside them have to stay empty. */
 export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "readable" | "turn" | "w" | "h">, text: string) {
@@ -97,7 +102,7 @@ function drawPart(pen: Pen, part: Part, ready: Ready, values: Values, ruler: Rul
     const setting = settingOf(part, text, ruler);
     const x = part.align === "left" ? 0 : part.align === "center" ? w / 2 : w;
     setting.lines.forEach((line, index) => {
-      if (line.trim()) pen.text(line, x, setting.first + index * setting.step, setting.size, { ...part, leftwards: readsLeftwards(line, leftwards) });
+      if (line.trim()) pen.text(line, x, setting.first + index * setting.step, setting.size, { ...part, font: setting.font, leftwards: readsLeftwards(line, leftwards) });
     });
   } else if (part.kind === "code") {
     const text = textIn(ready, part, values);

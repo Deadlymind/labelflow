@@ -1,8 +1,8 @@
 // The main journeys through LabelFlow, from a table to the PDF.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { bar, cell, downloaded, openEditor, readPdf, side } from "./bench";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { bar, cell, downloaded, openEditor, readPdf, side, sticksOut } from "./bench";
+import { settle, shoot, sizes, watch } from "./site";
 
 test("opens the sample, changes it, goes back and forth, and saves a PDF that prints", async ({ page }) => {
   const problems = watch(page);
@@ -24,6 +24,7 @@ test("opens the sample, changes it, goes back and forth, and saves a PDF that pr
   const { name, bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
   expect(name).toBe("The little jam fair.pdf");
   await expect(page.getByText("Saved The little jam fair.pdf")).toBeVisible();
+  await page.waitForTimeout(400);
   await shoot(page, "app-editor-saved");
   const pdf = readPdf(bytes);
   // Twelve labels, ten on a sheet of US Letter.
@@ -69,7 +70,7 @@ test("does the same on a phone", async ({ browser }) => {
   await page.touchscreen.tap(label.x + label.width * 0.3, label.y + label.height * 0.33);
   await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("{Name}");
   await shoot(page, "app-phone-part");
-  expect(await overflow(page)).toEqual([]);
+  expect(await sticksOut(page)).toEqual([]);
   const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).tap());
   expect(readPdf(bytes).pages).toBe(2);
   await page.waitForTimeout(300);

@@ -2,9 +2,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { bar, cell, downloaded, drag, onLabel, openEditor, position, readPdf, side, tool, view } from "./bench";
+import { bar, cell, downloaded, drag, onLabel, openEditor, position, readPdf, side, sticksOut, tool, view } from "./bench";
 import { png } from "./samples";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { settle, shoot, sizes, watch } from "./site";
 
 const serious = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -79,6 +79,8 @@ test.describe("the designer", () => {
     await page.keyboard.up("Shift");
     await expect(side(page).getByRole("heading", { name: "2 parts" })).toBeVisible();
     await side(page).getByRole("button", { name: "Align left edges" }).click();
+    // The weight lies on the bars now, and that is noticed.
+    await expect(page.getByRole("button", { name: "12 labels need a look" })).toBeVisible();
     await shoot(page, "app-editor-two-parts");
     await page.keyboard.press("ControlOrMeta+c");
     await page.keyboard.press("ControlOrMeta+v");
@@ -116,6 +118,7 @@ test.describe("the designer", () => {
     await files(page).setInputFiles([png(200, 120)]);
     await expect(side(page).getByRole("heading", { name: "Picture" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Choose another picture" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "12 labels need a look" })).toBeVisible();
     await shoot(page, "app-editor-picture");
     await page.keyboard.press("Delete");
     // Files that carry the names of a column become a picture that changes.
@@ -470,6 +473,47 @@ test.describe("tables", () => {
   });
 });
 
+test("writes Cyrillic in the letters that most readers know, on the page and in the file", async ({ page }) => {
+  // Sofia Sans has Bulgarian letters too, and takes them unless it is asked not to. They are wider, which tells the two apart.
+  await openEditor(page, "/editor/?lang=uk");
+  const [here, russian, bulgarian] = await page.evaluate(async () => {
+    await document.fonts.load(`900 100px ${getComputedStyle(document.body).getPropertyValue("--narrow")}`, "Дмитрий");
+    const width = (lang: string, more = "") => {
+      const name = document.createElement("span");
+      Object.assign(name, { lang, textContent: "Дмитрий" });
+      name.style.cssText = `position: absolute; font: 900 100px var(--narrow); ${more}`;
+      document.body.append(name);
+      const { width } = name.getBoundingClientRect();
+      name.remove();
+      return width;
+    };
+    return [width("uk"), width("ru"), width("bg", "font-language-override: normal !important")];
+  });
+  expect(here).toBeCloseTo(russian, 1);
+  expect(bulgarian).toBeGreaterThan(here * 1.05);
+  await shoot(page, "app-editor-uk");
+
+  await openEditor(page);
+  await files(page).setInputFiles(csv("Guests.csv", "Name\nДмитрий\n"));
+  await expect(cell(page, "Name", 1)).toHaveValue("Дмитрий");
+  await page.waitForTimeout(500);
+  await shoot(page, "app-editor-cyrillic");
+  const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  const shapes = [...readPdf(bytes).contents.join("\n").matchAll(/q ([\d.]+) 0 0 -([\d.]+) [-\d.]+ [-\d.]+ cm \/T\d+ Do/g)].map(([, w, h]) => Number(w) / Number(h));
+  const [common, other] = await page.evaluate(() =>
+    ["ru", "bg"].map((lang) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return 0;
+      Object.assign(context, { lang });
+      context.font = `900 100px ${getComputedStyle(document.body).getPropertyValue("--narrow")}`;
+      const box = context.measureText("Дмитрий");
+      return (box.actualBoundingBoxLeft + box.actualBoundingBoxRight) / (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent);
+    }),
+  );
+  expect(other).toBeGreaterThan(common + 0.2);
+  expect(shapes.some((shape) => Math.abs(shape - common) < 0.06), `${common} among ${shapes}`).toBe(true);
+});
+
 test("is accessible with a part chosen, on the sheet and in the dark", async ({ page }) => {
   test.setTimeout(120_000);
   for (const theme of ["light", "dark"] as const) {
@@ -493,15 +537,15 @@ test("holds at every width in between, and from right to left", async ({ page })
   for (const [width, height] of [[1024, 768], [820, 1180], [768, 1024], [360, 740]] as const) {
     await page.setViewportSize({ width, height });
     await openEditor(page);
-    expect(await overflow(page), `at ${width}`).toEqual([]);
+    expect(await sticksOut(page), `at ${width}`).toEqual([]);
     await shoot(page, `app-editor-${width}`);
   }
-  for (const [lang, width, height] of [["ar", 1440, 900], ["ar", 390, 844], ["de", 1440, 900], ["de", 390, 844]] as const) {
+  for (const [lang, width, height] of [["ar", 1440, 900], ["ar", 390, 844], ["de", 1440, 900], ["de", 390, 844], ["vi", 1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/editor/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
     await settle(page, 700);
-    expect(await overflow(page), `${lang} at ${width}`).toEqual([]);
+    expect(await sticksOut(page), `${lang} at ${width}`).toEqual([]);
     await shoot(page, `app-editor-${lang}-${width}`);
   }
 });

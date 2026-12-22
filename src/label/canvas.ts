@@ -1,23 +1,35 @@
 // The pen for the screen.
 import { families } from "@/fonts";
-import type { FontId } from "./design";
 import type { Pen, Ruler } from "./draw";
 import { pictureOf } from "./pictures";
+import type { Face } from "./text";
 
-export const fontAt = (font: FontId, weight: number, size: number) => `${weight} ${size}px ${families[font]}`;
+/** Everything is measured and drawn at 100 pixels, where rounding does not matter, and scaled from there. */
+const faceOf = (font: Face, weight: number) => `${weight} 100px ${families[font]}`;
+const cyrillic = /\p{Script=Cyrillic}/u;
+/**
+ * Sets the typeface for a text, and the language with it. A canvas outside the page does not know that of the page,
+ * and Sofia Sans writes Cyrillic in its Bulgarian letters unless the text is marked as Russian.
+ */
+export function setFace(context: CanvasRenderingContext2D, font: Face, weight: number, text: string): void {
+  Object.assign(context, { lang: cyrillic.test(text) ? "ru" : document.documentElement.lang });
+  context.font = faceOf(font, weight);
+}
 
 const widths = new Map<string, Map<string, number>>();
 let measuring: CanvasRenderingContext2D | null = null;
 const listeners = new Set<() => void>();
 let version = 0;
 
-/** Letters change their width when a typeface arrives, so everything is measured and drawn again. */
+function again(): void {
+  widths.clear();
+  version += 1;
+  for (const listener of listeners) listener();
+}
+/** Letters change when a typeface arrives, and some do in another language. Then everything is measured and drawn again. */
 if (typeof document !== "undefined" && "fonts" in document) {
-  document.fonts.addEventListener("loadingdone", () => {
-    widths.clear();
-    version += 1;
-    for (const listener of listeners) listener();
-  });
+  document.fonts.addEventListener("loadingdone", again);
+  new MutationObserver(again).observe(document.documentElement, { attributeFilter: ["lang"] });
 }
 export const watchFonts = (listener: () => void) => {
   listeners.add(listener);
@@ -29,21 +41,21 @@ export const fontsVersion = () => version;
 
 const asked = new Set<string>();
 /** Asks for the part of a typeface that holds these letters. */
-function want(font: FontId, weight: number, text: string): void {
+function want(font: Face, weight: number, text: string): void {
   const key = `${font}${weight}${text}`;
   if (asked.has(key)) return;
   if (asked.size > 20_000) asked.clear();
   asked.add(key);
-  const face = fontAt(font, weight, 100);
+  const face = faceOf(font, weight);
   if (!document.fonts.check(face, text)) void document.fonts.load(face, text).catch(() => undefined);
 }
 
 /** Waits until every letter can be drawn in its own typeface, or gives up after five seconds. */
-export async function fontsFor(uses: Iterable<{ font: FontId; weight: number; text: string }>): Promise<void> {
+export async function fontsFor(uses: Iterable<{ font: Face; weight: number; text: string }>): Promise<void> {
   const loads: Promise<unknown>[] = [];
   const together = new Map<string, Set<string>>();
   for (const { font, weight, text } of uses) {
-    const face = fontAt(font, weight, 100);
+    const face = faceOf(font, weight);
     const signs = together.get(face) ?? new Set<string>();
     for (const sign of text) signs.add(sign);
     together.set(face, signs);
@@ -52,9 +64,9 @@ export async function fontsFor(uses: Iterable<{ font: FontId; weight: number; te
   await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 5000))]);
 }
 
-/** Measures at 100 pixels, where rounding does not matter, and returns the width at size 1. */
+/** Returns the width of a text at size 1. */
 export const ruler: Ruler = (font, weight) => {
-  const face = fontAt(font, weight, 100);
+  const face = faceOf(font, weight);
   let known = widths.get(face);
   if (!known) {
     known = new Map();
@@ -69,7 +81,7 @@ export const ruler: Ruler = (font, weight) => {
     measuring ??= document.createElement("canvas").getContext("2d");
     if (!measuring) return text.length / 2;
     want(font, weight, text);
-    measuring.font = face;
+    setFace(measuring, font, weight, text);
     const measured = measuring.measureText(text).width / 100;
     if (seen.size > 20_000) seen.clear();
     seen.set(text, measured);
@@ -121,7 +133,7 @@ export function canvasPen(context: CanvasRenderingContext2D): Pen {
       context.translate(x, y);
       // Letters are drawn from the size they were measured at, so both agree exactly.
       context.scale(size / 100, size / 100);
-      context.font = fontAt(font, weight, 100);
+      setFace(context, font, weight, text);
       context.direction = leftwards ? "rtl" : "ltr";
       context.textAlign = align;
       context.fillStyle = colour;

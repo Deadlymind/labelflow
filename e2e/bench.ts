@@ -1,7 +1,7 @@
 // Helpers for the tests of the editor.
 import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { settle } from "./site";
+import { overflow, settle } from "./site";
 
 export async function openEditor(page: Page, address = "/editor/"): Promise<void> {
   await page.goto(address);
@@ -14,6 +14,13 @@ export const tool = (page: Page, name: string): Locator => page.locator(".rail")
 export const side = (page: Page): Locator => page.locator(".inspector");
 export const view = (page: Page, name: "Label" | "Sheet"): Locator => page.locator(".views").getByRole("button", { name, exact: true });
 export const position = async (page: Page, name: string): Promise<number> => Number(await side(page).getByRole("textbox", { name, exact: true }).inputValue());
+
+/** What sticks out at the side, down to the single pixel that `overflow` lets pass. */
+export async function sticksOut(page: Page): Promise<string[]> {
+  const found = await overflow(page);
+  const more = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return found.length || more <= 0 ? found : [`${more} px`];
+}
 
 /** Where a place on the label is in the window. In mm from its upper left corner. */
 export async function onLabel(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {

@@ -3,15 +3,30 @@ import type { FontId } from "./design";
 
 /** For a type size of 1: how far letters stand above the baseline, how far they hang below it, and the way to the next line. */
 type Shape = { cap: number; line: number; drop: number };
+/** The typefaces that draw: those to choose from, and three that step in for them. */
+export type Face = FontId | "plainToo" | "narrowToo" | "handToo";
 /** Latin letters in each typeface. */
-export const shapes: Record<FontId, Shape> = {
+export const shapes: Record<Face, Shape> = {
   plain: { cap: 0.655, line: 1.16, drop: 0.21 },
   narrow: { cap: 0.655, line: 0.9, drop: 0.2 },
   serif: { cap: 0.708, line: 1.1, drop: 0.24 },
   hand: { cap: 0.61, line: 1, drop: 0.28 },
   mono: { cap: 0.73, line: 1.24, drop: 0.24 },
   stencil: { cap: 0.8, line: 1, drop: 0.1 },
+  plainToo: { cap: 0.715, line: 1.16, drop: 0.21 },
+  narrowToo: { cap: 0.8, line: 1, drop: 0.21 },
+  handToo: { cap: 0.72, line: 1, drop: 0.28 },
 };
+const standIns: Partial<Record<FontId, Face>> = { plain: "plainToo", narrow: "narrowToo", hand: "handToo" };
+/** Latin letters that Sofia Sans and Caveat do not have, above all those of Vietnamese. */
+const rare = /[ĈĉĔĕĜĝĤĥĨĩĬĭĴĵŎŏŜŝŨũŬŭƠơƯưǍ-ǜḀ-ṿẆ-ẛẠ-ựỴ-ỹ]/;
+/** Among Vietnamese names, those without such a letter change over too, or the labels would not match. */
+const everywhere = () => typeof document !== "undefined" && document.documentElement.lang === "vi";
+/** The typeface for a text. One strange letter in the middle of a name looks like an accident, so the whole text changes over. */
+export const faceFor = (font: FontId, text: string): Face => ((everywhere() || rare.test(text.normalize("NFC"))) && standIns[font]) || font;
+/** How high accents reach that stand on accents. On capitals they stand higher still. */
+const peak = (font: Face, text: string): number => (/[ẤẦẨẪẮẰẲẴẾỀỂỄỐỒỔỖ]/.test(text) ? 1.15 : font.endsWith("Too") || rare.test(text) ? 0.95 : 0);
+
 /** Other scripts have proportions of their own, whatever the typeface is called. Measured on the typefaces that draw them. */
 const scripts: readonly (Shape & { signs: RegExp })[] = [
   { signs: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, cap: 0.85, line: 1.2, drop: 0.1 },
@@ -66,18 +81,20 @@ type Setting = {
   spills: boolean;
 };
 
-type Wish = { text: string; font: FontId; size: number; w: number; h: number; wrap: boolean; stand: "top" | "middle" | "bottom" };
+type Wish = { text: string; font: Face; size: number; w: number; h: number; wrap: boolean; stand: "top" | "middle" | "bottom" };
 
 /** `smallest` is the size below which nobody can read it, in the unit of the box. */
 export function setText({ text, font, size, w, h, wrap, stand }: Wish, measure: Measure, smallest: number): Setting {
   const latin = shapes[font];
   const script = scriptIn(text);
-  const shape = script ?? latin;
+  /** What stands above the capitals. */
+  const over = script ? 0 : Math.max(0, peak(font, text) - latin.cap);
+  const shape = script ?? { ...latin, line: latin.line + over };
   const paragraphs = text.split("\n");
   const longest = (lines: readonly string[]) => Math.max(0, ...lines.map(measure));
   /** The largest size at which so many lines fit into the height. */
   const largest = (count: number) => {
-    const at = h / tallness(shape, count);
+    const at = h / (over + tallness(shape, count));
     if (!script) return at;
     // Latin capitals may fill the whole box, and the few letters that hang down reach out of it. Designs leave room
     // for that. Scripts in which most letters hang down get half of that room, or they would crowd the next line.
@@ -102,7 +119,8 @@ export function setText({ text, font, size, w, h, wrap, stand }: Wish, measure: 
   const height = tallness(shape, lines.length) * at;
   const below = shape.drop * at;
   // In the middle stand the capitals, or everything where most letters hang down.
-  const top = stand === "top" ? 0 : stand === "middle" ? (h - height - (script ? below : 0)) / 2 : h - height - Math.min(below, Math.max(0, h - height));
+  const least = over * at;
+  const top = stand === "top" ? least : stand === "middle" ? Math.max(least, (h - height - (script ? below : 0)) / 2) : h - height - Math.min(below, Math.max(0, h - height - least));
   return { size: at, lines, top, first: top + shape.cap * at, step: shape.line * at, shrunk: at < size - 0.001, spills: !fits(lines, at) };
 }
 

@@ -78,14 +78,11 @@
   :is([lang="fr"], [lang="id"]) .sc {
     --large: 108px;
   }
-  [lang="de"] .sc {
-    --large: 103px;
-  }
   [lang="uk"] .sc {
-    --large: 101px;
+    --large: 107px;
   }
-  [lang="ru"] .sc {
-    --large: 95px;
+  :is([lang="de"], [lang="ru"]) .sc {
+    --large: 103px;
   }
   [lang="ar"] .sc {
     --large: 68px;
@@ -99,14 +96,14 @@
   [lang="ja"] .sc {
     --large: 102px;
   }
-  :is([lang="zh"], [lang="ko"], [lang="vi"]) .sc {
+  :is([lang="zh"], [lang="ko"]) .sc {
     --large: 112px;
   }
   :is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .sc-text {
     line-height: 1.35;
     letter-spacing: 0;
   }
-  :is([lang="ja"], [lang="zh"], [lang="ko"], [lang="vi"]) .sc-text {
+  :is([lang="ja"], [lang="zh"], [lang="ko"]) .sc-text {
     line-height: 1.16;
   }
   /* Lines end between words in Japanese and Korean, and Chinese fills the first line, or words would be torn apart. */

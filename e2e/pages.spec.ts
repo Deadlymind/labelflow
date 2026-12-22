@@ -1,7 +1,7 @@
 // The pages beside the editor: what is saved here, where a wrong address leads, and how it all works.
 import { expect, test } from "@playwright/test";
-import { cell, openEditor, side } from "./bench";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { cell, openEditor, side, sticksOut } from "./bench";
+import { settle, shoot, sizes, watch } from "./site";
 
 test("the privacy page lists what is saved, clears it and brings it back", async ({ page }) => {
   const problems = watch(page);
@@ -65,12 +65,12 @@ test("a wrong address gets its parcel back", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await settle(page, 700);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Page\s+not\s+found/);
-  expect(await overflow(page)).toEqual([]);
+  expect(await sticksOut(page)).toEqual([]);
   await shoot(page, "app-lost");
   await page.setViewportSize(sizes.phone);
   await page.goto("/a/very/long/address/that/nobody/ever/typed/by/hand/");
   await settle(page, 700);
-  expect(await overflow(page)).toEqual([]);
+  expect(await sticksOut(page)).toEqual([]);
   await shoot(page, "app-lost-phone", true);
   await page.getByRole("link", { name: "Back to the start page" }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -83,7 +83,7 @@ test("guide, questions and privacy hold at every width in between", async ({ pag
     for (const route of ["guide", "faq", "privacy"]) {
       await page.goto(`/${route}/`);
       await settle(page, 300);
-      expect(await overflow(page), `${route} at ${width}`).toEqual([]);
+      expect(await sticksOut(page), `${route} at ${width}`).toEqual([]);
       if (width !== 768) await shoot(page, `app-${route}-${width}`, width === 360);
     }
   }
@@ -92,7 +92,7 @@ test("guide, questions and privacy hold at every width in between", async ({ pag
     await page.goto(`/${route}/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
     await settle(page, 400);
-    expect(await overflow(page), `${route} in ${lang}`).toEqual([]);
+    expect(await sticksOut(page), `${route} in ${lang}`).toEqual([]);
     await shoot(page, `app-${route}-${lang}-${width}`);
   }
 });
