@@ -86,6 +86,33 @@ test.describe("the designer", () => {
     await expect(page.locator(".parts button")).toHaveCount(10);
   });
 
+  test("pastes copies beside each other, and what was cut where it was", async ({ page }) => {
+    await openEditor(page);
+    await side(page).getByRole("button", { name: "Empty label" }).click();
+    await tool(page, "Barcode").click();
+    const place = async () => [await position(page, "From the left"), await position(page, "From the top")];
+    const [x, y] = await place();
+    const beside = (by: number) => [x, y].map((one) => Number((one + by).toFixed(2)));
+    await page.keyboard.press("ControlOrMeta+c");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(place).toEqual(beside(2));
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(place).toEqual(beside(4));
+    await page.keyboard.press("ControlOrMeta+x");
+    await expect(page.locator(".parts button")).toHaveCount(2);
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(place).toEqual(beside(4));
+    // On a smaller label, the old place would be beyond the edge.
+    await view(page, "Sheet").click();
+    await side(page).getByRole("combobox", { name: "Label stock" }).selectOption("a4-65");
+    await view(page, "Label").click();
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(side(page).getByRole("textbox", { name: "Text of the code" })).toBeVisible();
+    const [left, top, height] = [...(await place()), await position(page, "Height")];
+    expect(left).toBe(0);
+    expect(top + height).toBeLessThanOrEqual(21.21);
+  });
+
   test("puts a column on the label, by name or by hand", async ({ page }) => {
     await openEditor(page);
     // Let go over the big name, the column takes its place.
@@ -124,6 +151,23 @@ test.describe("the designer", () => {
     await expect(page.getByText("3 of 12 rows have their picture.")).toBeVisible();
     const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     expect(readPdf(bytes).pictures).toBe(3);
+  });
+
+  test("gives pictures to the table they come with, and lays others beside each other", async ({ page }) => {
+    await openEditor(page);
+    const crew = ["Ida Holm", "Ole Berg"];
+    await files(page).setInputFiles([csv("crew.csv", `Person,Team\n${crew.map((name) => `${name},Red`).join("\n")}\n`), ...crew.map((name) => png(60, 60, undefined, `${name}.png`))]);
+    await expect(page.getByText("2 of 2 rows have their picture.")).toBeVisible();
+    await page.keyboard.press("Delete");
+    // Names that no row has: nothing gets lost, and people learn how to print one for each row.
+    await files(page).setInputFiles(["north", "south", "west"].map((name) => png(60, 40, undefined, `${name}.png`)));
+    await expect(side(page).getByRole("heading", { name: "3 parts" })).toBeVisible();
+    await expect(page.getByText("None of these names stand in the table.")).toBeVisible();
+    await shoot(page, "app-editor-pictures");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".parts button").filter({ hasText: /north|south|west/ })).toHaveCount(3);
+    await bar(page, "Undo").click();
+    await expect(page.locator(".parts button").filter({ hasText: /north|south|west/ })).toHaveCount(0);
   });
 
   test("keeps designs for another day and another table", async ({ page }) => {
@@ -293,6 +337,32 @@ test.describe("sheets", () => {
     expect(readPdf(single.bytes).pages).toBe(1);
   });
 
+  test("a text that is far too long ends at the edge of its label", async ({ page }) => {
+    await openEditor(page);
+    await cell(page, "Name", 1).fill("Strawberry ".repeat(300).trim());
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "1 label needs a look" })).toBeVisible();
+    await view(page, "Sheet").click();
+    await page.waitForTimeout(400);
+    await shoot(page, "app-sheet-long");
+    // Between the first label and the next lies bare paper, and it stays bare.
+    const ink = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".sheet-page canvas");
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) return -1;
+      const dots = canvas.width / 215.9;
+      // The gap is 4.8 mm wide, in the middle of the sheet.
+      const { data } = context.getImageData(Math.round(106.5 * dots), 0, Math.round(2.9 * dots), canvas.height);
+      return data.reduce((sum, value) => sum + value, 0);
+    });
+    expect(ink).toBe(0);
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    const { text, contents } = readPdf(bytes);
+    expect(contents[0]).toContain("q 0 0 101.6 50.8 re W n");
+    // Firefox draws nothing that is wider than this.
+    expect(Math.max(...[...text.matchAll(/\/Width (\d+)/g)].map(([, width]) => Number(width)))).toBeLessThan(32_767);
+  });
+
   test("starts again with the sample on its first sheet, and undo brings the work back", async ({ page }) => {
     await openEditor(page);
     await view(page, "Sheet").click();
@@ -382,6 +452,27 @@ test.describe("tables", () => {
     expect(name).toBe("Harvest dinner.pdf");
     expect(readPdf(bytes).pages).toBe(150);
     expect(problems).toEqual([]);
+  });
+
+  test("reads a file again the other way, and undo leads back to the file before", async ({ page }) => {
+    await openEditor(page);
+    await files(page).setInputFiles(csv("beds.csv", "sep=;\nPlant;Bed\nLeek;1\nChard;2\n"));
+    await expect(cell(page, "Plant", 2)).toHaveValue("Chard");
+    await files(page).setInputFiles(csv("tools.csv", "Tool\nSpade\n"));
+    await expect(cell(page, "Tool", 1)).toHaveValue("Spade");
+    await bar(page, "Undo").click();
+    await cell(page, "Plant", 1).fill("Leeks");
+    await page.keyboard.press("Enter");
+    // The switch belongs to the table in front, not to the file that was opened last.
+    const names = page.getByRole("button", { name: "The first row holds the column names" });
+    await page.getByRole("button", { name: "More for this table" }).click();
+    await names.click();
+    await expect(cell(page, "Column 1", 1)).toHaveValue("Plant");
+    await expect(page.getByText("The table was read again, without your changes.")).toBeVisible();
+    await bar(page, "Undo").click();
+    await expect(cell(page, "Plant", 1)).toHaveValue("Leeks");
+    await page.getByRole("button", { name: "More for this table" }).click();
+    await expect(names).toHaveAttribute("aria-pressed", "true");
   });
 
   test("sorts, switches rows off and brings them back", async ({ page }) => {
@@ -492,7 +583,7 @@ test("writes Cyrillic in the letters that most readers know, on the page and in 
   expect(bulgarian).toBeGreaterThan(here * 1.05);
   await shoot(page, "app-editor-uk");
 
-  await openEditor(page);
+  await openEditor(page, "/editor/?lang=en");
   await files(page).setInputFiles(csv("Guests.csv", "Name\nДмитрий\n"));
   await expect(cell(page, "Name", 1)).toHaveValue("Дмитрий");
   await page.waitForTimeout(500);

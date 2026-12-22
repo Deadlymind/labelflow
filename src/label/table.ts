@@ -84,7 +84,12 @@ export function delimiterOf(text: string): string {
 }
 
 /** Reads CSV or TSV with quoted cells, doubled quotes and line breaks inside cells. */
-export function parseText(text: string, delimiter = delimiterOf(text)): string[][] {
+export function parseText(text: string, known?: string): string[][] {
+  const whole = text.replace(/^\uFEFF/, "");
+  // Some programs tell Excel in a line of its own which sign stands between the cells.
+  const told = known === undefined ? /^sep=(.)[ \t]*(\r\n?|\n)/i.exec(whole) : null;
+  const source = told ? whole.slice(told[0].length) : whole;
+  const delimiter = known ?? told?.[1] ?? delimiterOf(source);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -100,7 +105,6 @@ export function parseText(text: string, delimiter = delimiterOf(text)): string[]
     rows.push(row);
     row = [];
   };
-  const source = text.replace(/^\uFEFF/, "");
   for (let at = 0; at < source.length; at += 1) {
     const sign = source[at];
     if (quoted) {

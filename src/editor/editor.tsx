@@ -107,7 +107,7 @@ export function Editor() {
   const correction = useMemo(() => correctionOf(printers.list, stock), [printers.list, stock]);
   const out = useExport({ ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() }, checks, (labels, only) => open({ kind: "broken", labels, sheet: only }));
 
-  const source = useSource((next) => {
+  const source = useSource(table, (next) => {
     act.open(next);
     front.go(next.rows[0]?.id ?? 1, 0);
     front.setTyping(null);

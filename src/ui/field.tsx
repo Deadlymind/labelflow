@@ -1,7 +1,7 @@
 "use client";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import { locale, t } from "@/i18n";
-import { readLength, readNumber } from "./read";
+import { readLength, readNumber } from "@/label/read";
 import { figure } from "./words";
 import "./controls.css";
 

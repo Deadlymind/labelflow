@@ -52,15 +52,26 @@ const noStart = /^[ー、。！？）」』]$/;
 export function wrapLine(text: string, room: number, measure: Measure): string[] {
   const lines: string[] = [];
   let line = "";
+  /** Where the last piece of the line begins. */
+  let last = 0;
+  const begin = (piece: string) => {
+    line = piece;
+    last = 0;
+  };
   for (const [piece] of text.matchAll(pieces)) {
     if (!line) {
-      if (piece.trim()) line = piece;
-      continue;
-    }
-    if (!piece.trim() || measure(line + piece) <= room || noStart.test(piece)) line += piece;
-    else {
+      if (piece.trim()) begin(piece);
+    } else if (!piece.trim() || measure(line + piece) <= room) {
+      if (piece.trim() && !noStart.test(piece)) last = line.length;
+      line += piece;
+    } else if (!noStart.test(piece)) {
       lines.push(line.trimEnd());
-      line = piece;
+      begin(piece);
+    } else {
+      // A full stop never begins a line. The sign before it comes along, unless it is all there is.
+      const rest = line.slice(0, last).trimEnd();
+      if (rest) lines.push(rest);
+      begin(`${rest ? line.slice(last) : line}${piece}`);
     }
   }
   if (line.trim() || !lines.length) lines.push(line.trimEnd());
@@ -110,10 +121,19 @@ export function setText({ text, font, size, w, h, wrap, stand }: Wish, measure: 
     const wide = longest(paragraphs);
     at = Math.max(floor, Math.min(size, wide > 0 ? w / wide : size, largest(paragraphs.length)));
   } else {
-    for (;;) {
-      lines = paragraphs.flatMap((paragraph) => wrapLine(paragraph, w / at, measure));
-      if (fits(lines, at) || at <= floor) break;
-      at = Math.max(floor, at * 0.965);
+    const broken = (tried: number) => paragraphs.flatMap((paragraph) => wrapLine(paragraph, w / tried, measure));
+    lines = broken(size);
+    if (!fits(lines, size) && floor < size) {
+      // Every step is a little smaller than the one before. What fits at one size fits at all smaller ones, so each try rules out half of the steps.
+      const sizeAt = (step: number) => Math.max(floor, size * 0.965 ** step);
+      let [low, high] = [1, Math.ceil(Math.log(floor / size) / Math.log(0.965))];
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (fits(broken(sizeAt(middle)), sizeAt(middle))) high = middle;
+        else low = middle + 1;
+      }
+      at = sizeAt(low);
+      lines = broken(at);
     }
   }
   const height = tallness(shape, lines.length) * at;

@@ -13,7 +13,11 @@ describe("breaking lines", () => {
   });
 
   it("breaks Japanese between signs, but not before a full stop", () => {
-    expect(wrapLine("柚子と生姜。", 2.5, measure)).toEqual(["柚子と生姜。"]);
+    expect(wrapLine("柚子と生姜。", 3, measure)).toEqual(["柚子と生姜。"]);
+    // The sign before it comes along, so that nothing sticks out.
+    expect(wrapLine("柚子と生姜。", 2.5, measure)).toEqual(["柚子と生", "姜。"]);
+    expect(wrapLine("柚子（生姜）。甘い", 3, measure)).toEqual(["柚子（生", "姜）。甘い"]);
+    expect(wrapLine("姜。", 0.5, measure)).toEqual(["姜。"]);
     expect(wrapLine("柚子と生姜のジャム", 2, measure)).toEqual(["柚子と生", "姜のジャ", "ム"]);
   });
 });
@@ -41,6 +45,16 @@ describe("setting text", () => {
     const tight = setText({ ...wish, wrap: true, w: 45, h: 12 }, measure, 1);
     expect(tight.size).toBeLessThan(10);
     expect(tight.spills).toBe(false);
+  });
+
+  it("takes the largest size at which a wrapped text fits", () => {
+    const words = "Plum and pepper with a long afterthought of gooseberries";
+    for (const [w, h] of [[45, 12], [30, 20], [22, 9], [60, 4]]) {
+      const { size, spills } = setText({ ...wish, text: words, wrap: true, w, h }, measure, 1);
+      expect([spills, size < 10]).toEqual([false, true]);
+      // One step larger, and it no longer fits.
+      expect(setText({ ...wish, text: words, wrap: true, w, h, size: size / 0.965 }, measure, 1).size).toBeCloseTo(size, 5);
+    }
   });
 
   it("stands at the top, in the middle or at the foot", () => {

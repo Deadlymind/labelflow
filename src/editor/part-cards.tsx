@@ -26,6 +26,7 @@ import {
 import { type ReactNode, useMemo, useRef } from "react";
 import { faces, families } from "@/fonts";
 import { plural, t } from "@/i18n";
+import { toast } from "@/kit";
 import { ruler } from "@/label/canvas";
 import { type CodeKind, codeNames, encode, type Level, levels, problemOf, survives } from "@/label/codes";
 import { mend } from "@/label/codes/ean13";
@@ -217,6 +218,8 @@ export function columnOfPictures(names: readonly string[], columns: readonly str
   });
   return most * 2 >= wanted.size ? best : undefined;
 }
+/** For people who chose several pictures and meant one for each row. */
+export const sayNoMatch = () => toast.info(t("None of these names stand in the table."), { id: "picture", description: t("To print one for each row, write the file names into a column.") });
 
 function PictureCard({ part }: { part: PicturePart }) {
   const { plan, takePictures } = useBench();
@@ -233,6 +236,7 @@ function PictureCard({ part }: { part: PicturePart }) {
     if (part.from !== undefined) return;
     const match = pictures.length > 1 ? columnOfPictures(pictures.map(({ name }) => name), columns, rows) : undefined;
     edit(match ? { from: match } : { picture: first.id, h: Number(((part.w * first.h) / first.w).toFixed(2)) });
+    if (pictures.length > 1 && !match) sayNoMatch();
   };
   const known = pictureOf(part.picture);
   return (

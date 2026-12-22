@@ -66,6 +66,33 @@ test("everything is in its place before the scripts have run", async ({ page, br
   await abroad.close();
 });
 
+test("two windows side by side keep each other's designs", async ({ context }) => {
+  const open = async () => {
+    const page = await context.newPage();
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    return page;
+  };
+  const save = async (page: Page, name: string) => {
+    await side(page).getByRole("button", { name: "Save this one" }).click();
+    await page.getByRole("textbox", { name: "Name of the design" }).fill(name);
+    await page.getByRole("button", { name: "Save the design" }).click();
+    await expect(page.getByText(`Saved “${name}”`)).toBeVisible();
+  };
+  const design = (page: Page, name: string) => side(page).getByRole("button", { name, exact: true });
+  const [first, second] = [await open(), await open()];
+  await save(first, "Cellar jars");
+  // This window has not heard of the other design yet.
+  await save(second, "Fair badges");
+  await expect(design(second, "Cellar jars")).toBeVisible();
+  // Taking one back leaves alone what has been saved since.
+  await side(second).getByRole("button", { name: "Delete “Fair badges”" }).click();
+  await expect(design(second, "Fair badges")).toHaveCount(0);
+  await save(first, "Attic boxes");
+  await second.locator(".k-toast").filter({ hasText: "Deleted “Fair badges”" }).getByRole("button", { name: "Undo" }).click();
+  for (const name of ["Cellar jars", "Fair badges", "Attic boxes"]) await expect(design(second, name)).toBeVisible();
+});
+
 test("two tabs keep their work apart, each with its own picture", async ({ context }) => {
   const open = async () => {
     const page = await context.newPage();

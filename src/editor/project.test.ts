@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { partOf } from "@/label/design";
 import { divided, papers, stockOf } from "@/label/stock";
 import type { Table } from "@/label/table";
-import { codeColumn, newPart } from "./parts";
+import { codeColumn, newPart, newPictures } from "./parts";
 import { designOf, listingOf, newProject, onStock, own, planOf, type Project, readProject, readStock, startWith, tableOf } from "./project";
 
 const guests: Table = {
@@ -109,5 +109,15 @@ describe("new parts", () => {
   it("keep the proportions of a picture", () => {
     const picture = newPart("picture", { design, table, picture: { id: "p", w: 400, h: 100 } });
     expect(picture.w / picture.h).toBeCloseTo(4, 1);
+  });
+
+  it("spread several pictures over the label", () => {
+    const logos = Array.from({ length: 7 }, (_, index) => ({ id: `logo-${index}`, w: 300, h: index % 2 ? 100 : 300 }));
+    const parts = newPictures(logos, { design, table });
+    parts.forEach((part, index) => {
+      expect([part.x >= 0, part.y >= 0, part.x + part.w <= design.w, part.y + part.h <= design.h]).toEqual([true, true, true, true]);
+      expect(part.w / part.h).toBeCloseTo(logos[index].w / logos[index].h, 1);
+      for (const later of parts.slice(index + 1)) expect(part.x + part.w <= later.x || part.y + part.h <= later.y).toBe(true);
+    });
   });
 });

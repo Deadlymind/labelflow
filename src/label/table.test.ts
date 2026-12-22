@@ -26,6 +26,15 @@ describe("reading text", () => {
     expect(delimiterOf("Name\nRae")).toBe(",");
   });
 
+  it("follows the line in which a program tells Excel what separates the cells", () => {
+    const wanted = [["Name", "Note"], ["Rae", "a, b, c"]];
+    expect(parseText("sep=;\r\nName;Note\r\nRae;a, b, c\r\n")).toEqual(wanted);
+    expect(parseText("\uFEFFSEP=\t\nName\tNote\nRae\ta, b, c")).toEqual(wanted);
+    // Without a second line it is a cell like any other, and so it is in a block that was copied.
+    expect(parseText("sep=;")).toEqual([["sep=", ""]]);
+    expect(parseText("sep=;\nRae", "\t")).toEqual([["sep=;"], ["Rae"]]);
+  });
+
   it("keeps a quote in the middle of a cell and empty cells at the end", () => {
     expect(parseText('a,5" pipe,\nb,,')).toEqual([
       ["a", '5" pipe', ""],

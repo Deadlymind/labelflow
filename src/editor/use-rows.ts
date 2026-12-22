@@ -40,10 +40,12 @@ export function useRows({ plan: { table, shown }, project, act, undo, front, par
         return;
       }
       const added = addRow(table, after);
-      act.table(() => added.table);
+      // One label for both changes makes them one step to undo.
+      const step = `row ${added.id}`;
+      act.table(() => added.table, step);
       front.go(added.id, 0);
       // A filter would hide the empty row again at once.
-      if (project.query) act.settings({ query: "" });
+      if (project.query) act.settings({ query: "" }, step);
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cell="${added.id}:0"]`)?.focus());
     },
     onRemoveRow: (row: number) => {

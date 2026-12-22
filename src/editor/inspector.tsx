@@ -15,7 +15,7 @@ import { useBench } from "./bench";
 import { Card, PartCard, PlaceCard } from "./part-cards";
 import { toolOf, tools } from "./parts";
 import { designOf, startWith } from "./project";
-import type { SavedDesign } from "./shelf";
+import { putBack, type SavedDesign, without } from "./shelf";
 
 const none: ReadonlySet<string> = new Set();
 
@@ -118,8 +118,8 @@ function WholeLabel() {
     put(name, () => act.design(() => ready.design));
   };
   const forget = (saved: SavedDesign) => {
-    void keepDesigns(designs.filter((one) => one.id !== saved.id));
-    toast.info(t("Deleted “{name}”.", { name: saved.name }), { id: "design", action: { label: t("Undo"), onClick: () => void keepDesigns([...designs]) } });
+    void keepDesigns(without(saved));
+    toast.info(t("Deleted “{name}”.", { name: saved.name }), { id: "design", action: { label: t("Undo"), onClick: () => void keepDesigns(putBack(saved, designs.indexOf(saved))) } });
   };
   const flawed = new Set(checks.list.map(({ finding }) => finding.part));
   return (

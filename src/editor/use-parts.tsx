@@ -3,18 +3,20 @@
 import { useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
-import { add, change, type Design, duplicate } from "@/label/design";
+import { add, change, type Design, duplicate, type Part } from "@/label/design";
 import { prepare } from "@/label/draw";
 import { addPicture, type Picture } from "@/label/pictures";
 import { reasonOf } from "@/ui/words";
-import { columnOfPictures } from "./part-cards";
-import { newPart, type Tool } from "./parts";
+import { columnOfPictures, sayNoMatch } from "./part-cards";
+import { newPart, newPictures, type Tool } from "./parts";
 import type { Plan } from "./project";
 import type { Actions } from "./use-project";
 
 /** A place on the label, in mm. */
 export type Spot = { x: number; y: number };
 const nothing: ReadonlySet<string> = new Set();
+/** More pictures than this on one label are a mistake. */
+const mostAtOnce = 12;
 
 /** `onLabel` is called when something new lies on the label, so that it can be brought into view. */
 export function useParts(plan: Plan, act: Actions, onLabel: () => void) {
@@ -32,12 +34,12 @@ export function useParts(plan: Plan, act: Actions, onLabel: () => void) {
   const design = live ?? plan.design;
   const ready = useMemo(() => (live ? prepare(live, table.columns) : plan.ready), [live, plan.ready, table.columns]);
 
-  const put = (tool: Tool, more: { column?: string; text?: string; picture?: Picture; at?: Spot } = {}) => {
-    const part = newPart(tool, { design: plan.design, table, ...more });
-    act.design((now) => add(now, part));
-    select(new Set([part.id]));
+  const place = (made: readonly Part[]) => {
+    act.design((now) => add(now, ...made));
+    select(new Set(made.map((part) => part.id)));
     onLabel();
   };
+  const put = (tool: Tool, more: { column?: string; text?: string; picture?: Picture; at?: Spot } = {}) => place([newPart(tool, { design: plan.design, table, ...more })]);
 
   const takePictures = async (files: readonly File[]): Promise<Picture[]> => {
     const good: Picture[] = [];
@@ -50,19 +52,22 @@ export function useParts(plan: Plan, act: Actions, onLabel: () => void) {
     }
     return good;
   };
-  /** Several pictures whose names stand in the table are one picture that changes from label to label. */
-  const putPictures = async (files: readonly File[], at?: Spot) => {
+  /** Several pictures whose names stand in the table are one picture that changes from label to label. Others are spread over the label. */
+  const putPictures = async (files: readonly File[], at?: Spot, { columns, rows } = table) => {
     const good = await takePictures(files);
     if (!good.length) return;
     const waiting = plan.design.parts.some((part) => part.kind === "picture" && part.from !== undefined);
-    const column = columnOfPictures(good.map(({ name }) => name), table.columns, table.rows);
+    const column = columnOfPictures(good.map(({ name }) => name), columns, rows);
     if (waiting && column) {
       toast.success(plural(good.length, "Added {count} picture for the table", "Added {count} pictures for the table"), { id: "picture" });
       return;
     }
     const [only] = chosen;
     if (column && good.length > 1) put("picture", { column, picture: good[0], at });
-    else if (!at && only?.kind === "picture" && chosen.length === 1) act.design((now) => change(now, only.id, (part) => (part.kind === "picture" ? { ...part, from: undefined, picture: good[0].id, h: Number(((part.w * good[0].h) / good[0].w).toFixed(2)) } : part)));
+    else if (good.length > 1) {
+      place(newPictures(good.slice(0, mostAtOnce), { design: plan.design, table }));
+      sayNoMatch();
+    } else if (!at && only?.kind === "picture" && chosen.length === 1) act.design((now) => change(now, only.id, (part) => (part.kind === "picture" ? { ...part, from: undefined, picture: good[0].id, h: Number(((part.w * good[0].h) / good[0].w).toFixed(2)) } : part)));
     else put("picture", { picture: good[0], at });
   };
 

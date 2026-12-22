@@ -85,13 +85,20 @@ describe("the PDF pen", () => {
     expect(content).not.toContain("Do");
   });
 
+  it("cuts off what hangs over the edge, so that it is not printed on the next label", () => {
+    const content = drawn("5901234123457");
+    expect(content.startsWith("q 0 0 60 30 re W n\n")).toBe(true);
+    expect(content.endsWith("Q\n")).toBe(true);
+    expect(content.match(/^q |\nq /g)?.length).toBe(content.match(/\bQ\b/g)?.length);
+  });
+
   it("turns a part by a quarter around its own corner", () => {
     expect(drawn("5901234123457")).toContain("q 0 1 -1 0 15 5 cm");
   });
 
   it("crosses out a code that cannot be right instead of printing it", () => {
     const content = drawn("5901234123450");
-    expect(content.match(/ re/g)).toHaveLength(3);
+    expect(content.match(/ re/g)).toHaveLength(4);
     expect(content).toContain("0.7725 0.1961 0.1098 RG");
   });
 

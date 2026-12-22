@@ -28,7 +28,9 @@ export type PrintJob = {
 };
 
 const dots = 600 / 25.4;
+/** What every browser can draw: so many dots in all, and so many side by side. */
 const mostDots = 16_000_000;
+const widest = 32_000;
 const emoji = /\p{Emoji_Presentation}|\uFE0F/u;
 
 /** Lets the page draw and answer clicks when a slice of work has taken long enough. */
@@ -69,7 +71,7 @@ function press(file: PdfFile) {
     if (!(left + right > 0 && up + down > 0)) return null;
     const coloured = emoji.test(text);
     const wanted = coloured ? dots / 2 : dots;
-    const scale = Math.min(wanted, wanted * Math.sqrt(mostDots / Math.max(1, (left + right) * (up + down) * wanted * wanted)));
+    const scale = Math.min(wanted, Math.sqrt(mostDots / ((left + right) * (up + down))), widest / (left + right));
     // One dot of air on every side, because letters can reach a little further than they say.
     const [w, h] = [Math.ceil((left + right) * scale) + 4, Math.ceil((up + down) * scale) + 4];
     canvas.width = w;

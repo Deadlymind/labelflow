@@ -32,11 +32,11 @@ export type Bench = {
   /** What is wrong with the label in front. */
   flaws: readonly Finding[];
   designs: readonly SavedDesign[];
-  keepDesigns: (list: SavedDesign[]) => Promise<boolean>;
+  keepDesigns: (how: (list: SavedDesign[]) => SavedDesign[]) => Promise<boolean>;
   stocks: readonly Stock[];
-  keepStocks: (list: Stock[]) => Promise<boolean>;
+  keepStocks: (how: (list: Stock[]) => Stock[]) => Promise<boolean>;
   printers: Readonly<Record<string, Measured>>;
-  keepPrinters: (list: Record<string, Measured>) => Promise<boolean>;
+  keepPrinters: (how: (list: Record<string, Measured>) => Record<string, Measured>) => Promise<boolean>;
   /** Reads picture files. Problems are told, so only the good ones come back. */
   takePictures: (files: readonly File[]) => Promise<Picture[]>;
   open: (popup: Popup) => void;

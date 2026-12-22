@@ -18,6 +18,8 @@ export type Pen = {
   picture: (id: string, rect: Rect, fit: "contain" | "cover") => void;
   /** Draws with the origin moved to a point and turned by quarter turns. */
   turned: (x: number, y: number, turn: number, draw: () => void) => void;
+  /** Leaves out whatever lies outside a rectangle at the origin. */
+  within: (w: number, h: number, draw: () => void) => void;
 };
 
 /** Measures a text set at size 1. */
@@ -124,12 +126,15 @@ function drawPart(pen: Pen, part: Part, ready: Ready, values: Values, ruler: Rul
   } else pen.box({ x: 0, y: 0, w, h }, { ...part, oval: part.oval === true });
 }
 
-/** Draws a label with its upper left corner at the origin of the pen. */
+/** Draws a label with its upper left corner at the origin of the pen. A text that is too long ends at the edge, or it would be printed on the next label. */
 export function drawLabel(pen: Pen, ready: Ready, values: Values, ruler: Ruler, leftwards = false): void {
-  for (const part of ready.design.parts) {
-    const turn = part.turn ?? 0;
-    const x = part.x + (turn === 90 || turn === 180 ? part.w : 0);
-    const y = part.y + (turn === 180 || turn === 270 ? part.h : 0);
-    pen.turned(x, y, turn, () => drawPart(pen, part, ready, values, ruler, leftwards));
-  }
+  const { w, h, parts } = ready.design;
+  pen.within(w, h, () => {
+    for (const part of parts) {
+      const turn = part.turn ?? 0;
+      const x = part.x + (turn === 90 || turn === 180 ? part.w : 0);
+      const y = part.y + (turn === 180 || turn === 270 ? part.h : 0);
+      pen.turned(x, y, turn, () => drawPart(pen, part, ready, values, ruler, leftwards));
+    }
+  });
 }

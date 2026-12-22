@@ -57,6 +57,7 @@ describe("placing labels", () => {
 
   it("reads numbers of copies as people write them", () => {
     expect(["", "3", " 4 ", "2.0", "0", "many", "-1"].map(copiesIn)).toEqual([1, 3, 4, 2, 0, 1, 1]);
+    expect(["3 pcs.", "12×", "٣", "2,5 kg", "0 left", "Box 7", "5000"].map(copiesIn)).toEqual([3, 12, 3, 2, 0, 1, 1000]);
   });
 
   it("leaves used places out, on the first sheet only", () => {

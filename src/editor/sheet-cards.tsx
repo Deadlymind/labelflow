@@ -13,6 +13,7 @@ import { correctionOf } from "./correction";
 import { SheetDrawing } from "./drawing";
 import { Card } from "./part-cards";
 import { paperOf } from "./project";
+import { putBack, without } from "./shelf";
 
 const perPage = (stock: Stock) => t("{count} per page", { count: placesOn(stock) });
 /** "21 per page, 63.5 × 38.1 mm (L7160)" */
@@ -66,8 +67,9 @@ export function SheetCards() {
     if (next) act.stock(next);
   };
   const forget = () => {
-    void keepStocks(own.filter((one) => one.id !== stock.id));
-    toast.info(t("Deleted “{name}”.", { name: stock.name ?? "" }), { id: "stock", action: { label: t("Undo"), onClick: () => void keepStocks([...own]) } });
+    const at = own.findIndex((one) => one.id === stock.id);
+    void keepStocks(without(stock));
+    toast.info(t("Deleted “{name}”.", { name: stock.name ?? "" }), { id: "stock", action: { label: t("Undo"), onClick: () => void keepStocks(putBack(own[at], at)) } });
   };
   return (
     <>

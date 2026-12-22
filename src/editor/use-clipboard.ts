@@ -1,9 +1,9 @@
 "use client";
 // Copying, cutting and pasting parts, and whatever else comes from the clipboard.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { t } from "@/i18n";
 import { isWriting, toast } from "@/kit";
-import { add, newId, readDesign, remove } from "@/label/design";
+import { add, around, newId, readDesign, remove } from "@/label/design";
 import { parseText } from "@/label/table";
 import { useStable } from "./bench";
 import type { Parts } from "./use-parts";
@@ -23,13 +23,19 @@ type Wish = {
 };
 
 export function useClipboard({ parts, act, some, onLabel, onTable }: Wish): void {
+  /** What was copied last, and how often it has been pasted since. */
+  const pasted = useRef({ text: "", times: 0 });
   const board = useStable({
     copy: (event: ClipboardEvent) => {
       if (!some || isWriting(event.target) || !getSelection()?.isCollapsed || busy()) return;
       const { w, h } = parts.design;
-      event.clipboardData?.setData("text/plain", JSON.stringify({ labelflow: 1, w, h, parts: parts.chosen }));
+      const text = JSON.stringify({ labelflow: 1, w, h, parts: parts.chosen });
+      event.clipboardData?.setData("text/plain", text);
       event.preventDefault();
-      if (event.type === "cut") act.design((now) => remove(now, parts.selection));
+      const cut = event.type === "cut";
+      if (cut) act.design((now) => remove(now, parts.selection));
+      // What was cut goes back to where it was. A copy lies a little beside it, and the next one beside that.
+      pasted.current = { text, times: cut ? -1 : 0 };
     },
     paste: (event: ClipboardEvent) => {
       if (event.defaultPrevented || isWriting(event.target) || event.clipboardData?.files.length || busy()) return;
@@ -38,8 +44,16 @@ export function useClipboard({ parts, act, some, onLabel, onTable }: Wish): void
       event.preventDefault();
       if (text.startsWith(mark)) {
         try {
-          const list = readDesign(JSON.parse(text))?.parts.map((part) => ({ ...part, id: newId(), x: part.x + 2, y: part.y + 2 }));
-          if (!list?.length) return;
+          const copied = readDesign(JSON.parse(text));
+          if (!copied?.parts.length) return;
+          pasted.current = { text, times: (text === pasted.current.text ? pasted.current.times : 0) + 1 };
+          const by = 2 * pasted.current.times;
+          const [frame, { w, h }] = [around(copied.parts), parts.design];
+          // On a smaller label the old place may be beyond the edge.
+          const smaller = copied.w > w || copied.h > h;
+          const within = (at: number, size: number, room: number) => (smaller ? Math.max(0, Math.min(at + by, room - size)) - at : by);
+          const [dx, dy] = [within(frame.x, frame.w, w), within(frame.y, frame.h, h)];
+          const list = copied.parts.map((part) => ({ ...part, id: newId(), x: Number((part.x + dx).toFixed(2)), y: Number((part.y + dy).toFixed(2)) }));
           act.design((now) => add(now, ...list));
           parts.select(new Set(list.map((part) => part.id)));
           onLabel();

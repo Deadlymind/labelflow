@@ -1,16 +1,15 @@
 // Which label goes where: copies, sheets that are partly used, and the running number.
+import { readNumber } from "./read";
 import { placesOn, type Stock } from "./stock";
 import type { Row } from "./table";
 
 /** One label to print. */
 export type Job = { row: Row; copy: number };
 
-/** Reads a number of copies from a cell. An empty cell means one, and 0 leaves the row out. */
+/** Reads a number of copies from a cell, also from "3 pieces" or "3 ×". An empty cell means one, and 0 leaves the row out. */
 export function copiesIn(cell: string): number {
-  const text = cell.trim();
-  if (!text) return 1;
-  const count = Number(text.replace(/[\s'’]/g, "").replace(",", "."));
-  return Number.isFinite(count) && count >= 0 ? Math.min(1000, Math.floor(count)) : 1;
+  const count = readNumber(/^.*\p{Nd}/su.exec(cell)?.[0] ?? "");
+  return count !== undefined && count >= 0 ? Math.min(1000, Math.floor(count)) : 1;
 }
 
 /** As many as a PDF made in a browser can hold without trouble. */

@@ -159,9 +159,9 @@ test("takes along what was typed on the home page", async ({ page }) => {
   await page.goto("/");
   await settle(page, 1500);
   await page.getByRole("textbox", { name: "Name in row 2" }).fill("Ida Quill");
-  await page.locator('a[href="/editor/?sheet=roll-100x150"]').click();
+  await page.locator('a[href="/editor/?sheet=roll-62x29"]').click();
   await page.waitForURL("**/editor/");
   await settle(page, 700);
   await expect(cell(page, "Name", 2)).toHaveValue("Ida Quill");
-  await expect(page.locator(".leaf-size")).toContainText("100 × 150");
+  await expect(page.locator(".leaf-size")).toContainText("62 × 29");
 });

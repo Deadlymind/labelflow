@@ -176,6 +176,11 @@ export function pdfPen(stamps: Stamps): { pen: Pen; content: () => string; move:
       out.push(`q ${f(x)} ${f(y)} ${f(w)} ${f(h)} re W n ${f(pw)} 0 0 ${f(-ph)} ${f(x + (w - pw) / 2)} ${f(y + (h + ph) / 2)} cm /${picture.name} Do Q\n`);
     },
     turned: (x, y, turn, draw) => move([...quarter[(turn / 90) % 4], x, y], draw),
+    within: (w, h, draw) => {
+      out.push(`q 0 0 ${f(w)} ${f(h)} re W n\n`);
+      draw();
+      out.push("Q\n");
+    },
   };
   return { pen, content: () => out.join(""), move };
 }

@@ -173,5 +173,13 @@ export function canvasPen(context: CanvasRenderingContext2D): Pen {
       draw();
       context.restore();
     },
+    within: (w, h, draw) => {
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, w, h);
+      context.clip();
+      draw();
+      context.restore();
+    },
   };
 }

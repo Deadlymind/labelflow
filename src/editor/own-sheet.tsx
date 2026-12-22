@@ -9,6 +9,7 @@ import { Choice, NumberField, Pick } from "@/ui/field";
 import { explain, measure } from "@/ui/words";
 import { useBench } from "./bench";
 import { SheetDrawing, type Span } from "./drawing";
+import { putFirst } from "./shelf";
 import { notKept } from "./windows";
 
 type Kind = "sheet" | "plain" | "roll";
@@ -90,7 +91,7 @@ export function OwnSheetWindow({ onClose }: { onClose: () => void }) {
   const keep = async () => {
     onClose();
     act.stock(stock);
-    if (await keepStocks([stock, ...stocks.filter((one) => one.id !== id)])) toast.success(t("Saved “{name}”", { name: stock.name ?? "" }), { id: "kept", description: t("You find it under Label stock, on this device.") });
+    if (await keepStocks(putFirst(stock))) toast.success(t("Saved “{name}”", { name: stock.name ?? "" }), { id: "kept", description: t("You find it under Label stock, on this device.") });
     else notKept();
   };
   return (

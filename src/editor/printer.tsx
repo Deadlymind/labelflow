@@ -69,8 +69,7 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
   };
   const keep = async (next: Measured | null) => {
     onClose();
-    const { [key]: _, ...rest } = printers;
-    const kept = await keepPrinters(next ? { ...rest, [key]: next } : rest);
+    const kept = await keepPrinters(({ [key]: _, ...rest }) => (next ? { ...rest, [key]: next } : rest));
     if (!kept) notKept();
     else toast.success(next ? t("Every PDF for this paper is corrected now.") : t("This paper prints without a correction again."), { id: "kept" });
   };

@@ -76,3 +76,16 @@ export function newPart(tool: Tool, { design, table, at, column, text, picture }
   if (tool === "line") return { ...box(design.w * 0.6, 0.5), kind: "line", colour: ink, dash: "solid" };
   return { ...box(design.w * 0.45, design.h * 0.35), kind: "box", fill: null, colour: ink, thick: 0.5, round: 0 };
 }
+
+/** Several pictures at once, spread over the label so that each of them can be seen. */
+export function newPictures(pictures: readonly NonNullable<Wish["picture"]>[], { design, table }: Pick<Wish, "design" | "table">): Part[] {
+  const { length } = pictures;
+  const across = Math.min(length, Math.ceil(Math.sqrt((length * design.w) / design.h)));
+  const [w, h] = [design.w / across, design.h / Math.ceil(length / across)];
+  return pictures.map((picture, index) => {
+    const at = { x: ((index % across) + 0.5) * w, y: (Math.floor(index / across) + 0.5) * h };
+    const part = newPart("picture", { design, table, picture, at });
+    const scale = Math.min(1, (w * 0.86) / part.w, (h * 0.86) / part.h);
+    return { ...part, x: tidy(at.x - (part.w * scale) / 2), y: tidy(at.y - (part.h * scale) / 2), w: tidy(part.w * scale), h: tidy(part.h * scale) };
+  });
+}
