@@ -34,8 +34,6 @@ const steps = [
   ["down", 0, 1],
 ] as const;
 const chosen = "With a part chosen";
-/** The list of keys names it all the time, or nobody would find out that it exists. It runs only when there is something to do. */
-const listed = (command: Command, able: boolean) => (able ? command : { ...command, id: `${command.id}-key`, run: undefined });
 
 export function useKeys({ view, able, plan, act, doc, parts, some, go, leaf, open, onOpen, onDownload, onSaveWork, onEarlier }: Wish): void {
   const { selection } = parts;
@@ -56,10 +54,10 @@ export function useKeys({ view, able, plan, act, doc, parts, some, go, leaf, ope
     { id: "paste-table", title: "Paste a table", group: "File", run: () => open({ kind: "paste" }) },
     { id: "work-file", title: "Save the work as a file", group: "File", run: onSaveWork, also: "backup project" },
     { id: "earlier", title: "Open your earlier work", group: "File", run: () => onEarlier?.(), when: onEarlier !== undefined },
-    listed({ id: "undo", title: "Undo", group: "Edit", keys: "mod+z", run: doc.undo }, doc.canUndo),
-    listed({ id: "redo", title: "Redo", group: "Edit", keys: ["mod+shift+z", "mod+y"], run: doc.redo }, doc.canRedo),
+    { id: "undo", title: "Undo", group: "Edit", keys: "mod+z", run: doc.undo, when: doc.canUndo },
+    { id: "redo", title: "Redo", group: "Edit", keys: ["mod+shift+z", "mod+y"], run: doc.redo, when: doc.canRedo },
     { id: "all", title: "Choose every part", group: "Edit", keys: "mod+a", whileWriting: false, run: () => parts.select(new Set(plan.design.parts.map((part) => part.id))), when: !sheet && filled },
-    ...forParts.map((command) => listed(command, some)),
+    ...forParts.map((command) => ({ ...command, when: some })),
     { id: "nudge", title: "Move the part", group: chosen, keys: "← → ↑ ↓" },
     { id: "nudge-far", title: "Move the part further", group: chosen, keys: "shift+← → ↑ ↓" },
     ...steps.flatMap(([key, x, y]) => [

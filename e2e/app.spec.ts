@@ -94,6 +94,7 @@ test("works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("?");
   const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(keys.getByRole("heading", { name: "With a part chosen" })).toBeVisible();
+  await expect(keys.getByText("Undo", { exact: true })).toBeVisible();
   await page.waitForTimeout(400);
   await shoot(page, "app-shortcuts");
   await page.keyboard.press("Escape");

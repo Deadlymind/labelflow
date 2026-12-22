@@ -1,7 +1,6 @@
 // Things the visitor keeps in this browser beside the current work: designs, sheets and what their printer does.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readKey, writeKey } from "@/kit";
-import { asideOf } from "@/kit/keep";
+import { asideOf, readKey, writeKey } from "@/kit";
 import { type Design, readDesign } from "@/label/design";
 import type { Measured } from "@/label/calibrate";
 import type { Picture } from "@/label/pictures";

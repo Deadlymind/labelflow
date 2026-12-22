@@ -8,7 +8,7 @@ import { hasHeader, most, parseText } from "@/label/table";
 import { Dialog } from "@/ui/dialog";
 import { Check } from "@/ui/field";
 import { useBench } from "./bench";
-import { putFirst } from "./shelf";
+import { putFirst, type SavedDesign } from "./shelf";
 import { crossedOut } from "./use-export";
 
 /** What to say when the browser refuses to keep something. */
@@ -110,7 +110,7 @@ export function DesignWindow({ onClose }: { onClose: () => void }) {
   const same = designs.find((one) => one.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase());
   const keep = async () => {
     const pictures = packed(design.parts.flatMap((part) => (part.kind === "picture" && part.from === undefined ? [part.picture] : [])));
-    const saved = { id: same?.id ?? newId(), name: name.trim(), design: { ...design, name: name.trim() }, pictures };
+    const saved: SavedDesign = { id: same?.id ?? newId(), name: name.trim(), design: { ...design, name: name.trim() }, pictures };
     onClose();
     if (await keepDesigns(putFirst(saved))) toast.success(t("Saved “{name}”", { name: saved.name }), { id: "kept", description: t("You find it under Designs, on this device.") });
     else notKept();
