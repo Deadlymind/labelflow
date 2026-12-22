@@ -1,7 +1,10 @@
 // Temporary: where the time goes. Writes e2e/.shots/times.txt and is removed again.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { type CDPSession, expect, type Page, test } from "@playwright/test";
-import { cell, csv, downloaded, drag, files, onLabel, openEditor, readPdf } from "./bench";
+import { cell, downloaded, drag, onLabel, openEditor, readPdf } from "./bench";
+
+const csv = (name: string, text: string) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+const files = (page: Page) => page.locator('input[type="file"]').first();
 
 const say = (text: string) => {
   mkdirSync("e2e/.shots", { recursive: true });
