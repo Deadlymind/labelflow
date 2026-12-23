@@ -12,7 +12,7 @@ describe("the labels of the guide", () => {
 
   it("have one fault, and it is the slip that the page talks about", () => {
     const found = Object.entries(labels).flatMap(([id, { ready, values }]) => inspect(ready, values, ruler).map((one) => [id, one.part, one.text]));
-    expect(found).toEqual([["slip", "code", "The last digit does not match: it should be {digit}."]]);
+    expect(found).toEqual([["slip", "code", "One of these digits is wrong. If the others are right, the last one is {digit}."]]);
     expect(labels.slip.values.cells).toContain(slip);
   });
 

@@ -1,7 +1,7 @@
 "use client";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import { locale, t } from "@/i18n";
-import { readLength, readNumber } from "@/label/read";
+import { readLength, readNumber, readWhole } from "@/label/read";
 import { figure } from "./words";
 import "./controls.css";
 
@@ -25,7 +25,7 @@ type NumberProps = {
 export function NumberField({ label, value, onChange, min = -1e9, max = 1e9, step = 1, digits = 1, unit, onFocus, className = "" }: NumberProps) {
   const id = useId();
   const [typed, setTyped] = useState<string | null>(null);
-  const reading = (text: string) => (unit === "mm" ? readLength(text) : readNumber(text));
+  const reading = (text: string) => (unit === "mm" ? readLength(text) : digits ? readNumber(text) : readWhole(text));
   const read = typed === null ? value : reading(typed);
   const wrong = read === undefined || read < min || read > max;
   const tidy = (next: number) => Number(Math.min(max, Math.max(min, next)).toFixed(digits));

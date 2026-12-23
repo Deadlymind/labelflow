@@ -56,8 +56,10 @@ export function settingOf(part: TextPart, words: string, ruler: Ruler) {
   return { ...setting, font, /** The size in the typeface that was chosen. */ points: setting.size / even };
 }
 
+/** How bold the letters below a code are. */
+const digitWeight = 500;
 /** Where the bars, the digits and the modules of a code go inside its box, and how many modules beside them have to stay empty. */
-export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "readable" | "turn" | "w" | "h">, text: string) {
+export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "readable" | "turn" | "w" | "h">, text: string, ruler: Ruler) {
   const { w, h } = part.turn === 90 || part.turn === 270 ? { w: part.h, h: part.w } : { w: part.w, h: part.h };
   const code = encode(part.code, text, part.level);
   if (code.kind === "grid") {
@@ -67,30 +69,35 @@ export function codeLayout(part: Pick<CodePart, "code" | "text" | "level" | "rea
     // The standard asks for four, but phones are content with two.
     return { module, quiet: [2, 2], digits: [], rects: runsOf(code.grid).map((run) => ({ x: left + run.x * module, y: top + run.y * module, w: run.width * module, h: run.height * module })) };
   }
-  // The first digit of an EAN stands to the left of its bars. A UPC has one on either side.
-  const upc = part.code === "ean13" && code.text.length === 12;
-  const lead = part.code === "ean13" && part.readable ? 9 : 0;
+  // The first digit of an EAN-13 stands to the left of its bars. A UPC has one on either side, an EAN-8 none.
+  const ean = part.code === "ean13";
+  const upc = ean && code.text.length === 12;
+  const short = ean && code.text.length === 8;
+  const lead = ean && !short && part.readable ? 9 : 0;
   const trail = upc && part.readable ? 9 : 0;
   const module = w / (lead + code.bars.width + trail);
-  const size = part.readable ? Math.min(h * 0.3, part.code === "ean13" ? module * 9.6 : 3.6) : 0;
+  const words = (code.shown ?? code.text).replace(/[^ -~]/g, "·");
+  // Letters wider than the bars would run into the empty space beside them, or off the label.
+  const size = !part.readable ? 0 : Math.min(h * 0.3, ean ? module * 9.6 : Math.min(3.6, (w * 0.98) / Math.max(0.1, ruler("plain", digitWeight)(words))));
   const tall = part.readable ? h - size * 1.02 : h;
+  const frame = (code.bars.frame ?? 0) * module;
   const rects = code.bars.bars.map((bar) => ({ x: (lead + bar.at) * module, y: 0, w: bar.width * module, h: bar.long && part.readable ? Math.min(h, tall + size * 0.45) : tall }));
+  if (frame) rects.push({ x: 0, y: 0, w, h: frame }, { x: 0, y: tall - frame, w, h: frame });
   const digits: { text: string; x: number; y: number; size: number }[] = [];
   if (part.readable) {
     const y = h - size * 0.12;
-    if (part.code === "ean13") {
+    if (ean) {
       // One digit below each pattern of seven modules.
+      const half = short ? 4 : 6;
+      const below = (nth: number) => lead + (nth < half ? 3 : 8) + nth * 7 + 3.5;
       [...code.text].forEach((digit, index) => {
-        const place = index + (upc ? 1 : 0);
-        const below = lead + (place < 7 ? 3 + (place - 1) * 7 : 50 + (place - 7) * 7) + 3.5;
-        const at = index === 0 ? lead / 2 - 1 : upc && index === 11 ? lead + code.bars.width + trail / 2 + 1 : below;
+        const at = index === 0 && !short ? lead / 2 - 1 : upc && index === 11 ? lead + code.bars.width + trail / 2 + 1 : below(upc || short ? index : index - 1);
         digits.push({ text: digit, x: at * module, y, size });
       });
-    } else digits.push({ text: code.text.replace(/[^ -~]/g, "·"), x: w / 2, y, size });
+    } else digits.push({ text: words, x: w / 2, y, size });
   }
   return { module, quiet: [Math.max(0, code.bars.quiet[0] - lead), Math.max(0, code.bars.quiet[1] - trail)], rects, digits };
 }
-
 /** A code that cannot be made is shown as an empty frame with a cross, never as bars that lie. */
 function drawBroken(pen: Pen, w: number, h: number): void {
   const look = { colour: "#c5321c", thick: 0.3, dash: "solid" } as const;
@@ -111,13 +118,14 @@ function drawPart(pen: Pen, part: Part, ready: Ready, values: Values, ruler: Rul
     });
   } else if (part.kind === "code") {
     const text = textIn(ready, part, values);
+    if (part.optional && !text.trim()) return;
     if (problemOf(part.code, text, part.level)) {
       drawBroken(pen, w, h);
       return;
     }
-    const { rects, digits } = codeLayout(part, text);
+    const { rects, digits } = codeLayout(part, text, ruler);
     pen.rects(rects, part.colour);
-    for (const digit of digits) pen.text(digit.text, digit.x, digit.y, digit.size, { font: "plain", weight: 500, colour: part.colour, align: "center", leftwards: false });
+    for (const digit of digits) pen.text(digit.text, digit.x, digit.y, digit.size, { font: "plain", weight: digitWeight, colour: part.colour, align: "center", leftwards: false });
   } else if (part.kind === "picture") pen.picture(part.from ? textIn(ready, part, values) : part.picture, { x: 0, y: 0, w, h }, part.fit);
   else if (part.kind === "line") {
     const flat = w >= h;

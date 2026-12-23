@@ -35,7 +35,7 @@ export function Started({ work }: { work: Work }) {
   const percent = (value: number, of: number) => `${(value / of) * 100}%`;
   const spot = (place: number) => {
     const { x, y } = cornerOf(stock, place);
-    return { insetInlineStart: percent(x, stock.page.w), top: percent(y, stock.page.h), width: percent(stock.w, stock.page.w), height: percent(stock.h, stock.page.h) };
+    return { left: percent(x, stock.page.w), top: percent(y, stock.page.h), width: percent(stock.w, stock.page.w), height: percent(stock.h, stock.page.h) };
   };
   const full = used.length === placesOn(stock);
   return (

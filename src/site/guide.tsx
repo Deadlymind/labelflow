@@ -59,7 +59,7 @@ export function Guide() {
           <p>Start with one of seven designs or with an empty label. Pull a column onto it and write words around it. A name that is too long gets smaller letters, so it stays on its label.</p>
         </Step>
         <Step title="Add a code" shown={labels.codes}>
-          <p>QR codes are for phones, Code 128 is for shelves and parcels, an EAN or a UPC is for the till. Every row gets its own, drawn as sharp shapes in the PDF.</p>
+          <p>QR codes are for phones, Code 128 is for shelves and parcels, an EAN or a UPC is for the till, and ITF-14 is for cartons. Every row gets its own, drawn as sharp shapes in the PDF.</p>
         </Step>
         <Step title="Let every label be checked" shown={labels.slip}>
           <p>The editor looks at all of them, not only at the one in front: words that do not fit, codes that cannot be read, pictures that are missing. A click takes you to the label.</p>

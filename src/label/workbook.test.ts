@@ -46,8 +46,33 @@ describe("reading spreadsheets", () => {
     xlsx.utils.book_append_sheet(file, xlsx.utils.aoa_to_sheet([["Lists"]]), "Lists");
     xlsx.utils.book_append_sheet(file, sheet, "People");
     file.Workbook = { Sheets: [{ Hidden: 1 }, { Hidden: 0 }] };
-    const { sheets } = await readWorkbook({ bytes: xlsx.write(file, { type: "array", bookType: "xlsx" }) as ArrayBuffer, name: "people.xlsx", language: "en" });
-    expect(sheets).toEqual([{ name: "People", cells: [["Name", "City"], ["Dia", "Lima"]] }]);
+    const { sheets, hidden } = await readWorkbook({ bytes: xlsx.write(file, { type: "array", bookType: "xlsx" }) as ArrayBuffer, name: "people.xlsx", language: "en" });
+    expect(sheets).toEqual([{ name: "People", cells: [["Name", "City"], ["Dia", "Lima"]], hidden: { rows: 1, columns: 1 } }]);
+    expect(hidden).toBe(1);
+  });
+
+  const written = (sheet: xlsx.WorkSheet) => xlsx.write({ SheetNames: ["Jars"], Sheets: { Jars: sheet } }, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  it("finds the rows that a filter leaves over, however far down they are", async () => {
+    // 7,000 jars, and a filter that shows every thousandth.
+    const sheet = xlsx.utils.aoa_to_sheet([["Jar"], ...Array.from({ length: 7000 }, (_, index) => [`Jar ${index + 1}`])]);
+    sheet["!rows"] = [{}, ...Array.from({ length: 7000 }, (_, index) => ({ hidden: (index + 1) % 1000 !== 0 }))];
+    const { sheets } = await readWorkbook({ bytes: written(sheet), name: "jars.xlsx", language: "en" });
+    expect(sheets[0].cells.map(([name]) => name)).toEqual(["Jar", "Jar 1000", "Jar 2000", "Jar 3000", "Jar 4000", "Jar 5000", "Jar 6000", "Jar 7000"]);
+    expect(sheets[0].hidden).toEqual({ rows: 6993, columns: 0 });
+  });
+
+  it("reads all rows and columns, so that the message about too many knows the number", async () => {
+    const rows = await readWorkbook({ bytes: written(xlsx.utils.aoa_to_sheet([["Jar"], ...Array.from({ length: 6200 }, (_, index) => [index])])), name: "jars.xlsx", language: "en" });
+    expect(rows.sheets[0].cells).toHaveLength(6201);
+    const wide = await readWorkbook({ bytes: written(xlsx.utils.aoa_to_sheet([Array.from({ length: 130 }, (_, index) => `C${index}`)])), name: "wide.xlsx", language: "en" });
+    expect(wide.sheets[0].cells[0]).toHaveLength(130);
+  });
+
+  it("counts the cells with an error and leaves them empty", async () => {
+    const sheet = xlsx.utils.aoa_to_sheet([["Name", "Code"], ["Rae", "x"]]);
+    sheet.B2 = { t: "e", v: 0x2a, w: "#N/A" };
+    const { sheets } = await readWorkbook({ bytes: written(sheet), name: "a.xlsx", language: "en" });
+    expect(sheets).toEqual([{ name: "Jars", cells: [["Name", "Code"], ["Rae", ""]], errors: 1 }]);
   });
 
   it("reads text under any ending", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { code128, patterns, problemOf128, symbolsOf } from "./code128";
 import { checkDigit, ean13, modulesOf, readEan13, mend } from "./ean13";
 import { encode, problemOf } from "./index";
+import { itf14, readItf14 } from "./itf14";
 import { correctionOf, type Grid, levels, qr, runsOf } from "./qr";
 
 const picture = ({ size, cells }: Grid) => Array.from({ length: size }, (_, y) => Array.from({ length: size }, (_, x) => (cells[y * size + x] ? "#" : ".")).join(""));
@@ -68,21 +69,73 @@ describe("EAN-13 and UPC", () => {
     expect(readEan13("4006381333930")).toMatchObject({ problem: { values: { digit: 1 } } });
     expect(readEan13("12345")).toMatchObject({ problem: { values: { count: 5 } } });
     expect(readEan13("40063813339AB")).toHaveProperty("problem");
+    // Two digits have changed places. The last one is right, so nobody may say that it "should be 5".
+    expect(readEan13("4006318333931")).toEqual({ problem: { text: "One of these digits is wrong. If the others are right, the last one is {digit}.", values: { digit: 5 } } });
+  });
+
+  it("reads digits from other keyboards, and tells a number that a spreadsheet has shortened", () => {
+    expect(readEan13("٤٠٠٦٣٨١٣٣٣٩٣١")).toEqual({ digits: "4006381333931" });
+    expect(readEan13("४००६३८१३३३९३१")).toEqual({ digits: "4006381333931" });
+    expect(readEan13("978–3–16–148410–0")).toEqual({ digits: "9783161484100" });
+    for (const text of ["4.00638E+12", "4,00638E+12"]) expect(readEan13(text)).toMatchObject({ problem: { text: expect.stringContaining("cut this number short") } });
   });
 
   it("takes twelve digits as a UPC and never guesses", () => {
     expect(readEan13("0 36000 29145 2")).toEqual({ digits: "036000291452" });
     // An EAN without its check digit, or a UPC with a wrong one: both ways out are named.
-    expect(readEan13("400638133393")).toMatchObject({ problem: { values: { last: 0, digit: 1 } } });
+    expect(readEan13("400638133393")).toMatchObject({ problem: { text: expect.stringContaining("a UPC with a wrong digit, or an EAN without its last one"), values: { digit: 1 } } });
   });
 
-  it("puts a column of numbers right", () => {
-    expect(mend(["4006381333930", "400 6381 33393-0", "4006381333931", "JAR-0003", ""])).toEqual(["4006381333931", "4006381333931", undefined, undefined, undefined]);
+  it("draws the eight digits of a small pack", () => {
+    // 9638 5074, put together from the table in the standard: guard, four digits, centre, four digits, guard.
+    const left = ["0001011", "0101111", "0111101", "0110111"];
+    const right = ["1001110", "1110010", "1000100", "1011100"];
+    expect(readEan13("9638 5074")).toEqual({ digits: "96385074" });
+    expect(modulesOf("96385074")).toBe(`101${left.join("")}01010${right.join("")}101`);
+    const code = ean13("96385074");
+    expect([code.width, code.quiet, code.bars.filter((bar) => bar.long).map((bar) => bar.at)]).toEqual([67, [7, 7], [0, 2, 32, 34, 64, 66]]);
+    expect(readEan13("96385075")).toMatchObject({ problem: { values: { digit: 4 } } });
+  });
+
+  const digitsOf = (texts: string[]) => mend(texts).map((one) => one?.digits);
+  it("puts a column of numbers right, and knows what it only guesses", () => {
+    expect(mend(["4006381333930", "400 6381 33393-0", "4006381333931", "JAR-0003", ""])).toEqual([{ digits: "4006381333931", added: false }, { digits: "4006381333931", added: false }, undefined, undefined, undefined]);
     // UPCs, one of them with a slip of the finger, and one that has lost its zero in a spreadsheet.
-    expect(mend(["036000291452", "012345678905", "036000291453", "36000291452"])).toEqual([undefined, undefined, "036000291452", "036000291452"]);
+    expect(mend(["036000291452", "012345678905", "036000291453", "36000291452"])).toEqual([undefined, undefined, { digits: "036000291452", added: false }, { digits: "036000291452", added: true }]);
     // Numbers without check digits. The third fits as a UPC by accident and is completed like the others.
-    expect(mend(["200000000001", "200000000002", "200000000004"])).toEqual(["2000000000015", "2000000000022", "2000000000046"]);
-    expect(mend(["400638133393"])).toEqual(["4006381333931"]);
+    expect(digitsOf(["200000000001", "200000000002", "200000000004"])).toEqual(["2000000000015", "2000000000022", "2000000000046"]);
+    expect(mend(["400638133393"])).toEqual([{ digits: "4006381333931", added: true }]);
+  });
+
+  it("leaves a number alone that has lost a digit somewhere, or that may be the short form of a UPC", () => {
+    expect(digitsOf(["4006381333931", "2000000000015", "400631333931"])).toEqual([undefined, undefined, undefined]);
+    expect(digitsOf(["01201303"])).toEqual([undefined]);
+    expect(digitsOf(["96385075"])).toEqual(["96385074"]);
+  });
+});
+
+describe("ITF-14", () => {
+  it("writes one digit of a pair in the bars and the other in the gaps", () => {
+    // 1 54 00141 28876 3. From the table in the standard: 1 is wide-thin-thin-thin-wide, 5 is wide-thin-wide-thin-thin.
+    const code = itf14("15400141288763");
+    expect([code.width, code.quiet, code.frame, code.bars.length]).toEqual([120.5, [10, 10], 2, 39]);
+    expect(code.bars.slice(0, 7)).toEqual([{ at: 0, width: 1 }, { at: 2, width: 1 }, { at: 4, width: 2.5 }, { at: 9, width: 1 }, { at: 11, width: 1 }, { at: 14.5, width: 1 }, { at: 16.5, width: 2.5 }]);
+    expect(code.bars.slice(-2)).toEqual([{ at: 116, width: 2.5 }, { at: 119.5, width: 1 }]);
+  });
+
+  it("takes the number of a carton, or that of the single pack with zeros in front", () => {
+    expect(readItf14("1 54 00141 28876 3")).toEqual({ digits: "15400141288763" });
+    expect(readItf14("4006381333931")).toEqual({ digits: "04006381333931" });
+    expect(readItf14("15400141288764")).toMatchObject({ problem: { values: { digit: 3 } } });
+    expect(readItf14("1540014128876")).toMatchObject({ problem: { values: { count: 13 } } });
+    expect(encode("itf14", "15400141288763")).toMatchObject({ text: "15400141288763", shown: "1 54 00141 28876 3" });
+  });
+});
+
+describe("the text of a code", () => {
+  it("never holds a blank that nobody sees", () => {
+    for (const kind of ["code128", "qr"] as const) expect(encode(kind, " JAR-0003 \n").text).toBe("JAR-0003");
+    expect(problemOf("code128", "   ")).toEqual({ text: "This code is empty." });
   });
 });
 

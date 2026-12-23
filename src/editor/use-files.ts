@@ -10,9 +10,12 @@ import type { Kept } from "./use-project";
 import { openWork, workFiles } from "./work-file";
 
 export const isPictureFile = (file: File) => file.type.startsWith("image/");
+const endings = tableFiles.split(",");
+const isTableFile = ({ name }: File) => endings.some((ending) => name.toLowerCase().endsWith(ending));
 
 type Wish = {
-  onTable: (file: File) => Promise<Table | undefined>;
+  /** `alone` is false when other tables came along, which have to wait. */
+  onTable: (file: File, alone: boolean) => Promise<Table | undefined>;
   parts: Parts;
   /** False when it is no work of this app. */
   bringBack: (kept: Kept) => Promise<boolean>;
@@ -33,8 +36,10 @@ export function useFiles({ onTable, parts, bringBack, undo }: Wish) {
     const work = files.find((file) => file.name.toLowerCase().endsWith(workFiles));
     if (work) return openSaved(work);
     const images = files.filter(isPictureFile);
-    const table = files.find((file) => !isPictureFile(file));
-    const opened = table ? await onTable(table) : undefined;
+    const tables = files.filter(isTableFile);
+    // A file with another ending may still hold a table. If not, the message says so.
+    const table = tables[0] ?? files.find((file) => !isPictureFile(file));
+    const opened = table ? await onTable(table, tables.length < 2) : undefined;
     if (images.length) await parts.putPictures(images, at, opened);
   };
   return useIntake({ accept: `${tableFiles},${workFiles},image/*`, multiple: true, dropText: t("Drop a table to print it, or a picture to put it on the label"), onFiles: (files) => void take(files) });

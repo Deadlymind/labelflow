@@ -22,6 +22,7 @@ import { Inspector } from "./inspector";
 import { Leaf, Verdict, Zoom } from "./leaf-bar";
 import { OwnSheetWindow } from "./own-sheet";
 import { nameOf } from "./parts";
+import { stillFree } from "./project";
 import { PrinterWindow } from "./printer";
 import { Rail } from "./rail";
 import { useDesigns, usePrinters, useStocks } from "./shelf";
@@ -32,7 +33,7 @@ import { Stage, type StageHandle } from "./stage";
 import { StageNote } from "./stage-note";
 import { Tabs } from "./tabs";
 import { Export, MoreMenu, Toolbar } from "./toolbar";
-import { useChecks } from "./use-checks";
+import { bitOf, useChecks } from "./use-checks";
 import { useClipboard } from "./use-clipboard";
 import { useExport } from "./use-export";
 import { isPictureFile, useFiles } from "./use-files";
@@ -42,7 +43,7 @@ import { type Spot, useParts } from "./use-parts";
 import { useProject } from "./use-project";
 import { useRows } from "./use-rows";
 import { useSource } from "./use-source";
-import { BrokenWindow, DesignWindow, PasteWindow, RenameWindow } from "./windows";
+import { DesignWindow, EarlierWindow, PasteWindow, RenameWindow, TroubleWindow } from "./windows";
 import { packWork } from "./work-file";
 import "./editor.css";
 import "./panels.css";
@@ -50,7 +51,7 @@ import "./source.css";
 
 export function Editor() {
   const language = useLocale();
-  const { project, plan, doc, draft, known, act, whole, bringBack, startOver, earlier, openEarlier } = useProject();
+  const { project, plan, doc, draft, known, act, openTable, whole, bringBack, startOver, earlier, openEarlier, forgetEarlier } = useProject();
   const { table, shown, jobs, sheets } = plan;
   const { stock, numbering } = project;
 
@@ -105,15 +106,49 @@ export function Editor() {
   const stocks = useStocks();
   const printers = usePrinters();
   const correction = useMemo(() => correctionOf(printers.list, stock), [printers.list, stock]);
-  const out = useExport({ ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() }, checks, (labels, only) => open({ kind: "broken", labels, sheet: only }));
+  // The place where something was sent off says what comes next.
+  const sending = useRef(false);
+  const out = useExport({
+    job: { ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() },
+    checks,
+    plan,
+    missing,
+    onTrouble: (trouble, then) => open({ kind: "trouble", trouble, then, sends: sending.current }),
+  });
+  const showCell = (row: number, column: string | null) => {
+    front.go(row, column === null ? undefined : Math.max(0, table.columns.indexOf(column)));
+    go("table");
+  };
+  /** Leads to the first label with something wrong, or to the row or the setting that is to blame. */
+  const showTrouble = ({ first }: { first: number }) => {
+    if (first < 0) {
+      const [stranger] = missing;
+      const [guess] = plan.guesses;
+      if (stranger) showPart(stranger.part);
+      else if (guess) showCell(guess.row.id, project.copiesFrom);
+      else go("sheet");
+      return;
+    }
+    // A code with a cross comes before a word that is cut.
+    const crossed = (checks.marks[first] & bitOf.crossed) !== 0;
+    const { row } = jobs[first];
+    const found = checks.list.find(({ row: id, every, finding }) => (every || id === row.id) && (crossed ? finding.about === "crossed" : finding.about !== "small"));
+    showPart(found?.finding.part ?? plan.design.parts[0]?.id ?? "", first);
+  };
 
   const source = useSource(table, (next) => {
-    act.open(next);
+    const moved = openTable(next);
     front.go(next.rows[0]?.id ?? 1, 0);
     front.setTyping(null);
     setSheet(0);
+    return moved;
   }, doc.undo);
   const intake = useFiles({ onTable: source.open, parts, bringBack, undo: doc.undo });
+  const showEarlier = () => {
+    const [only] = earlier;
+    if (earlier.length > 1) open({ kind: "earlier" });
+    else if (only) void openEarlier(only);
+  };
   const saveWork = async () => save(await packWork(whole()), fileName(plan.title, "labelflow"), { next: [] });
   const again = () => {
     startOver();
@@ -143,7 +178,16 @@ export function Editor() {
 
   const rows = useRows({ plan, project, act, undo: doc.undo, front, parts, pull: carry.start, open });
   useClipboard({ parts, act, some, onLabel: () => setTab("label"), onTable: source.paste });
-  useKeys({ view, able: nothing === undefined, plan, act, doc, parts, some, go, leaf, open, onOpen: intake.pick, onDownload: (thisSheet) => out.ask(thisSheet ? sheetNow : undefined), onSaveWork: () => void saveWork(), onEarlier: earlier ? () => void openEarlier() : undefined });
+  useKeys({ view, able: nothing === undefined, plan, act, doc, parts, some, go, leaf, open, onOpen: intake.pick, onDownload: (thisSheet) => download(thisSheet ? sheetNow : undefined), onSaveWork: () => void saveWork(), onEarlier: earlier.length ? showEarlier : undefined });
+
+  const download = (only?: number) => {
+    sending.current = false;
+    out.ask(only);
+  };
+  const send = (then: () => void) => {
+    sending.current = true;
+    return out.clear(then);
+  };
 
   const bench: Bench = {
     project,
@@ -166,6 +210,7 @@ export function Editor() {
     takePictures: parts.takePictures,
     open,
     go,
+    showCell,
   };
 
   return (
@@ -173,19 +218,15 @@ export function Editor() {
       <h1 className="unseen">Editor</h1>
       {intake.field}
       {parts.field}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: only keeps the arrow keys of sliders and choices from moving parts as well */}
       <div
         className="bench"
         data-tab={tab}
         data-waiting={known ? undefined : ""}
         style={{ "--table": `${tall}px`, ...(known && { "--label-w": stock.w, "--label-h": stock.h }) } as React.CSSProperties}
-        onKeyDown={(event) => {
-          if (event.key.startsWith("Arrow") && event.target instanceof HTMLInputElement && /^(radio|range)$/.test(event.target.type)) event.stopPropagation();
-        }}
       >
         <Toolbar title={plan.title} name={project.name} onName={(name) => act.settings({ name })} doc={doc} draft={draft} worth={doc.canUndo || draft.savedAt !== null} tab={tab} onTab={go}>
-          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier ? () => void openEarlier() : undefined} onNew={again} sheets={sheets} onSheet={() => out.ask(sheetNow)} busy={out.busy || nothing !== undefined} />
-          <Export title={plan.title} busy={out.busy} meter={out.meter} waiting={out.waiting} nothing={nothing} sheets={sheets} onDownload={() => out.ask()} onSheet={() => out.ask(sheetNow)} onCancel={out.cancel} make={out.file} />
+          <MoreMenu onOpen={intake.pick} onFile={() => void saveWork()} onEarlier={earlier.length ? showEarlier : undefined} onNew={again} sheets={sheets} onSheet={() => download(sheetNow)} busy={out.busy || nothing !== undefined} />
+          <Export title={plan.title} busy={out.busy} meter={out.meter} waiting={out.waiting} nothing={nothing} sheets={sheets} onDownload={() => download()} onSheet={() => download(sheetNow)} onCancel={out.cancel} make={out.file} onSend={send} />
         </Toolbar>
 
         <Rail onAdd={(tool) => parts.use(tool)} carry={carry.start} />
@@ -216,7 +257,11 @@ export function Editor() {
               zoom={zoom.sheet}
               onScale={setScale}
               current={place.index}
-              onUse={(spot) => act.settings({ used: project.used.includes(spot) ? project.used.filter((one) => one !== spot) : [...project.used, spot] })}
+              onUse={(spot) => {
+                const used = stillFree(project.used.includes(spot) ? project.used.filter((one) => one !== spot) : [...project.used, spot], stock);
+                act.settings({ used });
+                if (!used.length && project.used.length > 1) toast.info(t("This sheet is used up, so the labels start on a new one."), { id: "used", action: { label: t("Undo"), onClick: doc.undo } });
+              }}
               onShow={(index) => {
                 front.show(index);
                 go("label");
@@ -268,7 +313,7 @@ export function Editor() {
           </button>
           {view === "sheet" ? <Leaf kind="sheet" at={sheets ? sheetAt : -1} count={sheets} onGo={setSheet} /> : <Leaf kind="label" at={place.index} count={jobs.length} onGo={front.show} />}
           <div className="leaf-end">
-            <Verdict checks={checks} missing={missing} count={jobs.length} left={plan.left} blank={blank} onShow={({ index, finding }) => showPart(finding.part, index)} onPart={(part) => showPart(part)} onSheet={() => go("sheet")} />
+            <Verdict checks={checks} missing={missing} guesses={plan.guesses} count={jobs.length} left={plan.left} blank={blank} onShow={({ index, finding }) => showPart(finding.part, index)} onPart={(part) => showPart(part)} onRow={(row) => showCell(row, project.copiesFrom)} onSheet={() => go("sheet")} />
             <Zoom scale={scale} zoom={zoom[view]} onZoom={(next) => setZoom((old) => ({ ...old, [view]: Math.min(8, Math.max(1, next)) }))} />
           </div>
         </div>
@@ -309,21 +354,29 @@ export function Editor() {
       {popup?.kind === "design" && <DesignWindow onClose={close} />}
       {popup?.kind === "sheet" && <OwnSheetWindow onClose={close} />}
       {popup?.kind === "printer" && <PrinterWindow onClose={close} />}
-      {popup?.kind === "broken" && (
-        <BrokenWindow
-          count={popup.labels.length}
+      {popup?.kind === "earlier" && (
+        <EarlierWindow
+          works={earlier}
+          onClose={close}
+          onForget={forgetEarlier}
+          onOpen={(work) => {
+            close();
+            void openEarlier(work);
+          }}
+        />
+      )}
+      {popup?.kind === "trouble" && (
+        <TroubleWindow
+          trouble={popup.trouble}
+          sends={popup.sends}
           onClose={close}
           onAnyway={() => {
             close();
-            void out.download(popup.sheet);
+            popup.then();
           }}
           onShow={() => {
             close();
-            const [first] = popup.labels;
-            const codes = plan.design.parts.filter((part) => part.kind === "code");
-            // With several codes on the label, the list knows which one it is.
-            const found = checks.list.find(({ row, every, finding }) => finding.weight === "stop" && (every || row === jobs[first]?.row.id));
-            showPart(found?.finding.part ?? codes[0]?.id ?? "", first);
+            showTrouble(popup.trouble);
           }}
         />
       )}

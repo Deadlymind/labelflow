@@ -53,11 +53,39 @@ describe("placing labels", () => {
     expect(jobsFor(rows, 2, 1).jobs.map((job) => job.row.id)).toEqual([1, 1, 4]);
     const many = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, cells: ["x"] }));
     expect([jobsFor(many, 1000, null).jobs.length, jobsFor(many, 1000, null).left]).toEqual([mostLabels, 10_000]);
+    // The column of article numbers by mistake: every label beyond the limit is counted, none is made.
+    const wrong = jobsFor([{ id: 1, cells: ["4006381333931"] }], 1, 0);
+    expect([wrong.jobs.length, wrong.left]).toEqual([mostLabels, 4_006_381_313_931]);
   });
 
+  const read = (...cells: string[]) => cells.map((cell) => copiesIn(cells)(cell));
+  const counts = (...cells: string[]) => read(...cells).map(({ count, guess }) => (guess ? `${count}?` : count));
   it("reads numbers of copies as people write them", () => {
-    expect(["", "3", " 4 ", "2.0", "0", "many", "-1"].map(copiesIn)).toEqual([1, 3, 4, 2, 0, 1, 1]);
-    expect(["3 pcs.", "12×", "٣", "2,5 kg", "0 left", "Box 7", "5000"].map(copiesIn)).toEqual([3, 12, 3, 2, 0, 1, 1000]);
+    expect(counts("", "3", " 4 ", "2.0", "0", "3 pcs.", "12×", "x5", "٣", "0 left", "Box 7", "2000")).toEqual([1, 3, 4, 2, 0, 3, 12, 5, 3, 0, 7, 2000]);
+  });
+
+  it("takes three digits after a point or comma for thousands, unless the column shows that they are not", () => {
+    for (const [cell, count] of [["1,000", 1000], ["1.000", 1000], ["10.000", 10_000], ["1.500,00", 1500], ["1,500.00", 1500], ["1 000", 1000], ["1'000", 1000], ["1.000.000", 1_000_000]] as const) expect([cell, ...counts(cell)]).toEqual([cell, count]);
+    expect(counts("1.000", "500")).toEqual([1000, 500]);
+    // A program that writes every number with three decimals.
+    expect(counts("1.000", "0.000", "12.000")).toEqual([1, 0, 12]);
+    expect(counts("2,000", "1,5")).toEqual([2, "1?"]);
+    // Where nothing shows it, the page says how it was read.
+    expect(read("1.000")[0].thousands).toBe(true);
+    expect(read("1.000", "500")[0].thousands).toBe(false);
+  });
+
+  it("prints one label and says so when a cell holds no number of copies", () => {
+    expect(counts("3x5", "many", "-2", "1/2", "10-20")).toEqual(["1?", "1?", "1?", "1?", "1?"]);
+    expect(counts("2,5 kg", "0.4")).toEqual(["2?", "1?"]);
+    const run = jobsFor([{ id: 1, cells: ["Rae", "3x5"] }, { id: 2, cells: ["Tom", "lots"], off: true }, { id: 3, cells: ["Ito", "1.000"] }], 1, 1);
+    expect(run.guesses.map(({ row, cell, count }) => [row.id, cell, count])).toEqual([[1, "3x5", 1]]);
+    expect([run.jobs.length, run.thousands?.row.id]).toEqual([1001, 3]);
+  });
+
+  it("reads a column the same way while a filter is on", () => {
+    const rows = ["1.000", "0.500", "2.000"].map((cell, index) => ({ id: index + 1, cells: [cell] }));
+    expect(jobsFor(rows.slice(0, 1), 1, 0, rows).jobs).toHaveLength(1);
   });
 
   it("leaves used places out, on the first sheet only", () => {

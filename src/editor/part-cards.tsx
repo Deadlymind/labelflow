@@ -28,11 +28,11 @@ import { faces, families } from "@/fonts";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { ruler } from "@/label/canvas";
-import { type CodeKind, codeNames, encode, type Level, levels, problemOf, survives } from "@/label/codes";
+import { type CodeKind, codeKinds, codeNames, encode, type Level, levels, problemOf, survives } from "@/label/codes";
 import { mend } from "@/label/codes/ean13";
 import { change, type CodePart, type Design, type Edge, fonts, type LinePart, line, type Part, type PicturePart, restack, type ShapePart, spread, type TextPart, type Turn } from "@/label/design";
 import { settingOf, textIn } from "@/label/draw";
-import { fieldsOf } from "@/label/fields";
+import { columnAt, fieldsOf } from "@/label/fields";
 import { hasPicture, pictureOf } from "@/label/pictures";
 import { faceFor } from "@/label/text";
 import { Check, Choice, ColourField, NumberField, Pick, SliderField } from "@/ui/field";
@@ -153,7 +153,17 @@ function CodeCard({ part }: { part: CodePart }) {
   const [only] = fieldsOf(part.text);
   const column = part.code === "ean13" && part.text.trim() === `{${only}}` ? plan.table.columns.findIndex((name) => name.toLocaleLowerCase() === only.toLocaleLowerCase()) : -1;
   const mended = useMemo(() => (column < 0 ? [] : mend(plan.table.rows.map((row) => row.cells[column] ?? ""))), [column, plan.table]);
-  const broken = mended.filter((number) => number !== undefined).length;
+  const short = mended.filter((number) => number?.added).length;
+  const wrong = mended.filter((number) => number && !number.added).length;
+  const correct = (added: boolean) =>
+    act.table((table) => {
+      const right = mend(table.rows.map((row) => row.cells[column] ?? ""));
+      const rows = table.rows.map((row, index) => {
+        const number = right[index];
+        return number?.added === added ? { ...row, cells: row.cells.with(column, number.digits) } : row;
+      });
+      return { ...table, rows };
+    });
   const kind = (code: CodeKind) => {
     if ((code === "qr") === (part.code === "qr")) return edit({ code });
     // Bars are wide, QR codes are square. The square grows downwards as far as there is a margin left.
@@ -164,7 +174,7 @@ function CodeCard({ part }: { part: CodePart }) {
   return (
     <>
       <Card>
-        <Choice legend="Kind of code" value={part.code} onChange={kind} options={(["code128", "ean13", "qr"] as const).map((value) => ({ value, label: codeNames[value], plain: true }))} />
+        <Choice legend="Kind of code" value={part.code} onChange={kind} options={codeKinds.map((value) => ({ value, label: codeNames[value], plain: true }))} />
         <WordsField label="Text of the code" rows={1} value={part.text} onChange={(next) => edit({ text: next })} />
         <Flaw part={part} />
         {scanned !== undefined && !flaws.some((finding) => finding.part === part.id) && (
@@ -173,23 +183,18 @@ function CodeCard({ part }: { part: CodePart }) {
             <span translate="no">{t("Scans as {text}", { text: scanned.length > 60 ? `${scanned.slice(0, 58)}…` : scanned })}</span>
           </p>
         )}
-        {broken > 0 && (
-          <button
-            type="button"
-            className="btn small"
-            onClick={() =>
-              act.table((table) => {
-                const right = mend(table.rows.map((row) => row.cells[column] ?? ""));
-                const rows = table.rows.map((row, index) => {
-                  const number = right[index];
-                  return number === undefined ? row : { ...row, cells: row.cells.with(column, number) };
-                });
-                return { ...table, rows };
-              })
-            }
-          >
-            {plural(broken, "Correct {count} number in the table", "Correct {count} numbers in the table")}
+        {short > 0 && (
+          <button type="button" className="btn small" onClick={() => correct(true)}>
+            {plural(short, "Complete {count} number in the table", "Complete {count} numbers in the table")}
           </button>
+        )}
+        {wrong > 0 && (
+          <>
+            <button type="button" className="btn small second" onClick={() => correct(false)}>
+              {plural(wrong, "Change the last digit of {count} number", "Change the last digit of {count} numbers")}
+            </button>
+            <p className="hint">Compare them with the pack first. If another digit is wrong, this makes the code of another product.</p>
+          </>
         )}
       </Card>
       <Card>
@@ -201,6 +206,7 @@ function CodeCard({ part }: { part: CodePart }) {
         ) : (
           <Check label="Print the text below the bars" checked={part.readable} onChange={(readable) => edit({ readable })} />
         )}
+        <Check label="Leave the code out where its text is empty" checked={part.optional === true} onChange={(on) => edit({ optional: on || undefined })} />
         <ColourField label="Colour" value={part.colour} onChange={(colour) => colour && edit({ colour })} />
       </Card>
     </>
@@ -227,7 +233,7 @@ function PictureCard({ part }: { part: PicturePart }) {
   usePictures();
   const files = useRef<HTMLInputElement>(null);
   const { columns, rows } = plan.table;
-  const column = part.from === undefined ? -1 : columns.indexOf(part.from);
+  const column = columnAt(columns, part.from);
   const matched = column < 0 ? 0 : rows.filter((row) => hasPicture(row.cells[column] ?? "")).length;
   const take = async (list: FileList | null) => {
     const pictures = await takePictures([...(list ?? [])]);

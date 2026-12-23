@@ -1,15 +1,18 @@
 "use client";
+import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { newId } from "@/label/design";
 import { packed } from "@/label/pictures";
-import { hasHeader, most, parseText } from "@/label/table";
+import { hasHeader, most, parseText, widthOf } from "@/label/table";
 import { Dialog } from "@/ui/dialog";
 import { Check } from "@/ui/field";
+import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
+import { type EarlierWork, mostEarlier } from "./earlier";
 import { putFirst, type SavedDesign } from "./shelf";
-import { crossedOut } from "./use-export";
+import type { Trouble } from "./use-export";
 
 /** What to say when the browser refuses to keep something. */
 export const notKept = () => toast.error(t("This browser does not let the page keep anything."), { id: "kept", description: t("Private windows often do that. Save your work as a file instead.") });
@@ -60,7 +63,7 @@ export function PasteWindow({ onClose, onUse }: { onClose: () => void; onUse: (t
         <span translate="no">
           {wrong ??
             (rows
-              ? `${plural(rows, "{count} row", "{count} rows")}, ${plural(Math.max(...cells.map((row) => row.length)), "{count} column", "{count} columns")}`
+              ? `${plural(rows, "{count} row", "{count} rows")}, ${plural(widthOf(cells), "{count} column", "{count} columns")}`
               : cells.length
                 ? t("This table has column names but no rows yet.")
                 : t("Up to {count} rows at a time.", { count: most.rows }))}
@@ -142,15 +145,43 @@ export function DesignWindow({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function BrokenWindow({ count, onClose, onShow, onAnyway }: { count: number; onClose: () => void; onShow: () => void; onAnyway: () => void }) {
+/** The pieces of work that made room for others. */
+export function EarlierWindow({ works, onClose, onOpen, onForget }: { works: readonly EarlierWork[]; onClose: () => void; onOpen: (work: EarlierWork) => void; onForget: (work: EarlierWork) => void }) {
+  const day = new Intl.DateTimeFormat(useLocale(), { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <Dialog title="Your earlier work" onClose={onClose}>
+      <p translate="no">{t("When other work takes its place, it is kept here. The latest {count} stay.", { count: mostEarlier })}</p>
+      {!works.length && <p>There is no earlier work in this browser.</p>}
+      <ul className="works">
+        {works.map((work) => (
+          <li key={work.id}>
+            <button type="button" onClick={() => onOpen(work)}>
+              <strong data-user-content="">{work.name || t("Your table")}</strong>
+              <small translate="no">
+                {plural(work.rows, "{count} row", "{count} rows")}
+                {work.at > 0 && ` · ${day.format(work.at)}`}
+              </small>
+            </button>
+            <button type="button" className="icon-button" aria-label={t("Delete “{name}”", { name: work.name })} title={t("Delete “{name}”", { name: work.name })} onClick={() => onForget(work)}>
+              <Trash2 size={18} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
+}
+
+/** What will be wrong on the paper, before anything is printed. */
+export function TroubleWindow({ trouble, sends, onClose, onShow, onAnyway }: { trouble: Trouble; /** The file goes to another app instead of being saved. */ sends: boolean; onClose: () => void; onShow: () => void; onAnyway: () => void }) {
   return (
     <Dialog
-      title="Some codes cannot be printed"
+      title="Before you print"
       onClose={onClose}
       foot={
         <>
           <button type="button" className="btn second" onClick={onAnyway}>
-            Download anyway
+            {sends ? <span>Send anyway</span> : <span>Download anyway</span>}
           </button>
           <button type="button" className="btn" onClick={onShow}>
             Show the first one
@@ -158,7 +189,11 @@ export function BrokenWindow({ count, onClose, onShow, onAnyway }: { count: numb
         </>
       }
     >
-      <p translate="no">{crossedOut(count)}</p>
+      <ul className="troubles" translate="no">
+        {trouble.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </Dialog>
   );
 }

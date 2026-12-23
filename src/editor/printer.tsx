@@ -67,11 +67,12 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
       setMaking(false);
     }
   };
-  const keep = async (next: Measured | null) => {
+  const write = (next: Measured | undefined) => keepPrinters(({ [key]: _, ...rest }) => (next ? { ...rest, [key]: next } : rest));
+  const keep = async (next?: Measured) => {
     onClose();
-    const kept = await keepPrinters(({ [key]: _, ...rest }) => (next ? { ...rest, [key]: next } : rest));
-    if (!kept) notKept();
-    else toast.success(next ? t("Every PDF for this paper is corrected now.") : t("This paper prints without a correction again."), { id: "kept" });
+    const before = printers[key];
+    if (await write(next)) toast.success(next ? t("Every PDF for this paper is corrected now.") : t("This paper prints without a correction again."), { id: "kept", action: { label: t("Undo"), onClick: () => void write(before) } });
+    else notKept();
   };
   return (
     <Dialog
@@ -81,7 +82,7 @@ export function PrinterWindow({ onClose }: { onClose: () => void }) {
       foot={
         <>
           {printers[key] && (
-            <button type="button" className="btn second" onClick={() => void keep(null)}>
+            <button type="button" className="btn second" onClick={() => void keep()}>
               Forget the correction
             </button>
           )}

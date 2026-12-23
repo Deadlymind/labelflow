@@ -60,9 +60,11 @@ test("everything is in its place before the scripts have run", async ({ page, br
   await standsStill(page, "/editor/", sampleWaits);
   await expect(page.locator(".leaf-size")).not.toContainText("100 × 150");
 
-  // Most of the world prints on A4.
-  const abroad = await browser.newContext({ locale: "de-DE", viewport: sizes.desktop, serviceWorkers: "block" });
-  await standsStill(await abroad.newPage(), "/editor/");
+  // Most of the world prints on A4. The language stays, because other words need other room.
+  const abroad = await browser.newContext({ locale: "en-GB", viewport: sizes.desktop, serviceWorkers: "block" });
+  const british = await abroad.newPage();
+  await standsStill(british, "/editor/");
+  await expect(british.locator(".leaf-size")).toContainText("99.1 × 57");
   await abroad.close();
 });
 

@@ -1,6 +1,7 @@
 // Puts labels on sheets and writes the PDF. Letters become black and white
 // pictures at 600 dots per inch, which is as sharp as label printers get; codes,
 // lines and boxes stay shapes. The work is cut into slices, so the page stays alive.
+import { picture as packedPicture } from "@/kit/picture";
 import { fontsFor, ruler as screenRuler, setFace } from "./canvas";
 import { type Correction, isStraight, targetFor } from "./calibrate";
 import { drawLabel, type Ready, type Ruler, textIn, type Values } from "./draw";
@@ -144,8 +145,7 @@ async function asPhoto(file: PdfFile, image: ImageBitmap): Promise<number> {
   canvas.width = image.width;
   canvas.height = image.height;
   canvas.getContext("2d")?.drawImage(image, 0, 0);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.93));
-  if (!blob) throw new Error("No picture");
+  const blob = await packedPicture(canvas, "image/jpeg", 0.93);
   return file.photo(image.width, image.height, new Uint8Array(await blob.arrayBuffer()));
 }
 

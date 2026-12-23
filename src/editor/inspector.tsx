@@ -114,7 +114,7 @@ function WholeLabel() {
     if (mine) toast.info(t("The label starts again with “{name}”.", { name }), { id: "design", action: { label: t("Undo"), onClick: undo } });
   };
   const apply = async ({ name, pictures }: SavedDesign, ready: Ready) => {
-    await restorePictures(pictures);
+    await restorePictures(pictures, "free");
     put(name, () => act.design(() => ready.design));
   };
   const forget = (saved: SavedDesign) => {

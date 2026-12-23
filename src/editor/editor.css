@@ -133,8 +133,9 @@
   gap: 10px;
   flex: none;
 }
-/* Only there to notice the focus */
-.press-place {
+/* Only there to notice the focus, and a click on "Send to…" */
+.press-place,
+.press-send {
   display: contents;
 }
 .press-button {

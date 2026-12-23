@@ -10,10 +10,11 @@ import type { Plan, Project } from "./project";
 import type { SavedDesign } from "./shelf";
 import type { Measured } from "@/label/calibrate";
 import type { Checks } from "./use-checks";
+import type { Trouble } from "./use-export";
 import type { Actions } from "./use-project";
 
 /** Windows that open over the editor. */
-export type Popup = { kind: "paste" } | { kind: "rename"; column: number } | { kind: "sheet" } | { kind: "printer" } | { kind: "design" } | { kind: "broken"; labels: readonly number[]; sheet?: number };
+export type Popup = { kind: "paste" } | { kind: "rename"; column: number } | { kind: "sheet" } | { kind: "printer" } | { kind: "design" } | { kind: "earlier" } | { kind: "trouble"; trouble: Trouble; sends: boolean; then: () => void };
 export type Tab = "label" | "table" | "sheet";
 
 export type Bench = {
@@ -41,6 +42,8 @@ export type Bench = {
   takePictures: (files: readonly File[]) => Promise<Picture[]>;
   open: (popup: Popup) => void;
   go: (tab: Tab) => void;
+  /** Brings a cell of the table into sight. */
+  showCell: (row: number, column: string | null) => void;
 };
 
 export const BenchContext = createContext<Bench | null>(null);

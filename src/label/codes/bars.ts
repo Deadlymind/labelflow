@@ -6,6 +6,8 @@ export type Bars = {
   width: number;
   /** Empty space that scanners need on either side. */
   quiet: readonly [left: number, right: number];
+  /** A bar of this thickness above and below, so that a scanner held at a slant never reads only a part. */
+  frame?: number;
 };
 
 /** Turns "2122…" (bar, space, bar, …) into bars. */

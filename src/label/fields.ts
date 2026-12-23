@@ -6,6 +6,9 @@ const key = (name: string) => name.trim().toLocaleLowerCase();
 
 export const field = (name: string): string => `{${name}}`;
 
+/** Where a column stands, or -1. Small and capital letters are the same. */
+export const columnAt = (columns: readonly string[], name: string | null | undefined): number => (name === null || name === undefined ? -1 : columns.findIndex((one) => key(one) === key(name)));
+
 /** The names between braces, each one once. */
 export function fieldsOf(text: string): string[] {
   const seen = new Map<string, string>();

@@ -33,7 +33,7 @@ describe("checking a label", () => {
   });
 
   it("puts the first and the last digit of a UPC beside the bars", () => {
-    const { digits, module, rects, quiet } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 113, h: 30 }, "036000291452");
+    const { digits, module, rects, quiet } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 113, h: 30 }, "036000291452", ruler);
     expect(module).toBe(1);
     expect(quiet).toEqual([0, 0]);
     expect(digits.map((digit) => digit.text).join("")).toBe("036000291452");
@@ -42,7 +42,7 @@ describe("checking a label", () => {
   });
 
   it("puts the digits of an EAN below their bars", () => {
-    const { digits, module, rects } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 104, h: 30 }, "2000000000015");
+    const { digits, module, rects } = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 104, h: 30 }, "2000000000015", ruler);
     expect(module).toBe(1);
     expect(rects[0].x).toBe(9);
     expect(digits.map((digit) => digit.text).join("")).toBe("2000000000015");
@@ -101,6 +101,51 @@ describe("what lies around a code", () => {
     expect(texts(add(qr, box(5, 37.5, 14, 1)))).toEqual(tight);
   });
 
+  it("asks for empty space at the edge of the label too", () => {
+    const edge = [expect.stringContaining("too close to the edge of the label")];
+    const bars = (x: number, w: number, code: Partial<Part> = {}) => texts({ ...design, parts: [{ ...(design.parts.find((part) => part.id === "code") as Part), x, w, y: 20, h: 14, readable: false, ...code } as Part] });
+    // A Code 128 of 5 signs has 90 modules: 0.4 mm each here, so 4 mm on either side. Six modules of the ten may do.
+    const code = { code: "code128", text: "ABCDE" } as Partial<Part>;
+    expect(bars(2.4, 36, code)).toEqual([]);
+    expect(bars(2.2, 36, code)).toEqual(edge);
+    expect(bars(99.1 - 36 - 2.2, 36, code)).toEqual(edge);
+    expect(bars(0, 99.1, code)).toEqual(edge);
+    // Two modules all around a QR code: 21 modules on 21 mm.
+    const qr = { code: "qr", text: "A", h: 21 } as Partial<Part>;
+    expect(bars(2, 21, { ...qr, y: 2 } as Partial<Part>)).toEqual([]);
+    expect(bars(20, 21, { ...qr, y: 1 } as Partial<Part>)).toEqual(edge);
+    expect(bars(20, 21, { ...qr, y: 0 } as Partial<Part>)).toEqual(edge);
+  });
+
+  it("names a number that has lost its digits in a spreadsheet", () => {
+    const sku = change(design, "code", (part) => ({ ...part, code: "code128", x: 20, w: 30 }) as Part);
+    const found = (code: string) => inspect(prepare(sku, columns), { cells: [...cells.slice(0, 4), code], number: "1" }, ruler).map(({ text, about }) => [about, text.slice(0, 40)]);
+    expect(found("4.00638E+12")).toEqual([["scan", "A spreadsheet has cut this number short."]]);
+    for (const fine of ["2E12", "4.00638", "E+12"]) expect(found(fine)).toEqual([]);
+  });
+
+  it("names letters that nobody can read any more", () => {
+    // Letters half as wide as they are high, on 89.1 mm: 110 of them need 89.1 / 55 = 1.62 mm, which is 4.6 points.
+    const about = (name: string) => inspect(prepare(design, columns), { cells: [name, ...cells.slice(1)], number: "1" }, ruler).map((finding) => [finding.part, finding.about]);
+    expect(about("x".repeat(100))).toEqual([]);
+    expect(about("x".repeat(110))).toEqual([["name", "small"]]);
+    expect(about("x".repeat(300))).toEqual([["name", "text"]]);
+  });
+
+  it("keeps the digits of a long code below its bars", () => {
+    const text = "1234567890".repeat(3);
+    const { digits } = codeLayout({ code: "code128", text: "", level: "M", readable: true, w: 40, h: 14 }, text, ruler);
+    expect((text.length / 2) * digits[0].size).toBeLessThan(40);
+    expect(codeLayout({ code: "code128", text: "", level: "M", readable: true, w: 40, h: 14 }, "ABC", ruler).digits[0].size).toBe(3.6);
+  });
+
+  it("puts four digits below each half of a short EAN, and a frame around the bars of a carton", () => {
+    const short = codeLayout({ code: "ean13", text: "", level: "M", readable: true, w: 67, h: 20 }, "96385074", ruler);
+    expect([short.module, short.quiet, short.digits.map(({ x }) => x)]).toEqual([1, [7, 7], [6.5, 13.5, 20.5, 27.5, 39.5, 46.5, 53.5, 60.5]]);
+    const carton = codeLayout({ code: "itf14", text: "", level: "M", readable: false, w: 120.5, h: 40 }, "15400141288763", ruler);
+    expect([carton.module, carton.rects.slice(-2)]).toEqual([1, [{ x: 0, y: 0, w: 120.5, h: 2 }, { x: 0, y: 38, w: 120.5, h: 2 }]]);
+  });
+
   it("trusts a picture below it, and only counts what a picture shows", () => {
     const picture = (x: number, y: number, w: number, h: number): Part => ({ id: "box", kind: "picture", picture: "a", fit: "contain", x, y, w, h });
     const full = { w: 99.1, h: 57 };
@@ -150,7 +195,7 @@ describe("what lies around a code", () => {
 
   it("follows turned parts", () => {
     // Upright bars at the right edge, with a line through them and beside them.
-    const upright = change(resize(design, 99.1, 57), "code", (part) => ({ ...part, x: 80, y: 0, w: 15, h: 57, turn: 90 }) as Part);
+    const upright = change(resize(design, 99.1, 57), "code", (part) => ({ ...part, x: 80, y: 4, w: 15, h: 49, turn: 90 }) as Part);
     const bare = { ...upright, parts: upright.parts.filter((part) => part.id === "code") };
     expect(texts(bare)).toEqual([]);
     expect(texts(add(bare, box(70, 20, 9, 9)))).toEqual([]);

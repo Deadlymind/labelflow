@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { rtl } from "@/i18n";
 import "./controls.css";
 
@@ -24,7 +24,7 @@ export function Menu({ button, name, className = "", disabled, side = "start", c
   const [open, setOpen] = useState(false);
 
   // Below the button when there is room, above it when there is not, and never outside the window.
-  const place = () => {
+  const place = useCallback(() => {
     const box = opener.current?.getBoundingClientRect();
     const menu = sheet.current;
     if (!box || !menu) return;
@@ -34,7 +34,17 @@ export function Menu({ button, name, className = "", disabled, side = "start", c
     menu.style.top = `${Math.min(window.innerHeight - height - 8, Math.max(8, below ? box.bottom + 6 : box.top - 6 - height))}px`;
     menu.style.left = `${Math.min(Math.max(8, left), window.innerWidth - width - 8)}px`;
     menu.style.visibility = "";
-  };
+  }, [side]);
+  // A phone that is turned, a keyboard that comes up or a page that is scrolled takes the button along, and the sheet stays with it.
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, { capture: true });
+    };
+  }, [open, place]);
   return (
     <>
       <button ref={opener} type="button" className={className} popoverTarget={id} aria-label={name} title={name} disabled={disabled}>

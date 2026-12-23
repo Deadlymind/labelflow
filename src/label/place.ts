@@ -1,30 +1,56 @@
 // Which label goes where: copies, sheets that are partly used, and the running number.
-import { readNumber } from "./read";
+import { numberReader } from "./read";
 import { placesOn, type Stock } from "./stock";
 import type { Row } from "./table";
 
 /** One label to print. */
 export type Job = { row: Row; copy: number };
 
-/** Reads a number of copies from a cell, also from "3 pieces" or "3 ×". An empty cell means one, and 0 leaves the row out. */
-export function copiesIn(cell: string): number {
-  const count = readNumber(/^.*\p{Nd}/su.exec(cell)?.[0] ?? "");
-  return count !== undefined && count >= 0 ? Math.min(1000, Math.floor(count)) : 1;
+/** How many labels a cell asks for. `guess`: it does not hold one whole number, so this is only the best that can be made of it. */
+export type Ask = { count: number; guess: boolean; /** "1.500" is read as fifteen hundred, and no other cell shows that this is right. */ thousands: boolean };
+/** Reads a column with numbers of copies: "12", "1,000", "3 pieces". An empty cell means one label, and 0 leaves the row out. */
+export function copiesIn(cells: readonly string[]): (cell: string) => Ask {
+  const { read, guessed } = numberReader(cells, true);
+  return (cell) => {
+    if (!cell.trim()) return { count: 1, guess: false, thousands: false };
+    const value = read(cell);
+    // A label too many can be thrown away. A row without any label is only noticed when it is missing.
+    if (value === undefined || value < 0) return { count: 1, guess: true, thousands: false };
+    return { count: value > 0 ? Math.max(1, Math.floor(value)) : 0, guess: !Number.isInteger(value), thousands: guessed(cell) };
+  };
 }
 
 /** As many as a PDF made in a browser can hold without trouble. */
 export const mostLabels = 20_000;
-/** Every label in the order it is printed, and how many are left out beyond the limit. `column` holds the number of copies for each row, if there is one. */
-export function jobsFor(rows: readonly Row[], copies: number, column: number | null): { jobs: Job[]; left: number } {
-  const jobs: Job[] = [];
+/** A row and the number of labels that its cell was taken for. */
+export type Reading = { row: Row; cell: string; count: number };
+export type Run = {
+  /** Every label in the order it is printed. */
+  jobs: Job[];
+  /** Labels beyond the limit. */
+  left: number;
+  /** Rows whose number of copies had to be guessed. */
+  guesses: Reading[];
+  /** The first row in which three digits after a point or comma were taken for thousands. */
+  thousands?: Reading;
+};
+/** `column` holds the number of copies for each row, if there is one. `all` are the rows of the whole table: how its numbers are written does not depend on a filter. */
+export function jobsFor(rows: readonly Row[], copies: number, column: number | null, all: readonly Row[] = rows): Run {
+  const run: Run = { jobs: [], left: 0, guesses: [] };
+  const cellOf = (row: Row) => (column === null ? "" : (row.cells[column] ?? ""));
+  const ask = column === null ? () => ({ count: copies, guess: false, thousands: false }) : copiesIn(all.map(cellOf));
   let wanted = 0;
   for (const row of rows) {
     if (row.off) continue;
-    const count = column === null ? copies : copiesIn(row.cells[column] ?? "");
+    const cell = cellOf(row);
+    const { count, guess, thousands } = ask(cell);
+    if (guess) run.guesses.push({ row, cell, count });
+    if (thousands) run.thousands ??= { row, cell, count };
     wanted += count;
-    for (let copy = 0; copy < count && jobs.length < mostLabels; copy += 1) jobs.push({ row, copy });
+    for (let copy = 0; copy < count && run.jobs.length < mostLabels; copy += 1) run.jobs.push({ row, copy });
   }
-  return { jobs, left: wanted - jobs.length };
+  run.left = wanted - run.jobs.length;
+  return run;
 }
 
 /** The places still free on the first sheet. A sheet without any free place is simply not used. */

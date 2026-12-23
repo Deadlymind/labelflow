@@ -1,0 +1,301 @@
+// What would cost somebody a box of labels or an afternoon of work: copies, codes, columns, pictures, and work that has to make room.
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
+import { expect, type Page, test } from "@playwright/test";
+import * as xlsx from "xlsx";
+import { bar, cell, csv, downloaded, files, onLabel, openEditor, readPdf, side, view } from "./bench";
+import { png } from "./samples";
+import { settle, shoot, sizes } from "./site";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+});
+
+/** Puts things into the storage of the browser, just as another version of the app has left them there. */
+const store = (page: Page, entries: Record<string, unknown>) =>
+  page.evaluate(
+    (things) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("loadout", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const work = request.result.transaction("drafts", "readwrite");
+          for (const [key, value] of Object.entries(things)) work.objectStore("drafts").put(value, key);
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+        };
+      }),
+    entries,
+  );
+
+/** The colour somebody sees at a place on the label, in mm from its upper left corner. */
+async function colourAt(page: Page, x: number, y: number): Promise<number[]> {
+  const spot = await onLabel(page, x, y);
+  const shot = await page.screenshot({ clip: { x: Math.round(spot.x), y: Math.round(spot.y), width: 1, height: 1 } });
+  const at = shot.indexOf("IDAT");
+  // One pixel after the filter of its row, which has no neighbour to refer to.
+  return [...inflateSync(shot.subarray(at + 4, at + 4 + shot.readUInt32BE(at - 4)))].slice(1, 4);
+}
+
+type Sheets = Record<string, xlsx.WorkSheet>;
+const workbook = (name: string, sheets: Sheets) => ({ name, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(xlsx.write({ SheetNames: Object.keys(sheets), Sheets: sheets }, { type: "array", bookType: "xlsx" }) as ArrayBuffer) });
+const says = (page: Page) => page.locator(".k-toast");
+const question = (page: Page) => page.getByRole("dialog", { name: "Before you print" });
+
+test("counts copies the way people write numbers, and asks about the rest", async ({ page }) => {
+  await openEditor(page);
+  await files(page).setInputFiles(csv("Jars.csv", 'Jar,Copies\nPlum,"1,000"\nFig,12\nPear,\nQuince,two\n'));
+  await expect(cell(page, "Jar", 4)).toHaveValue("Quince");
+  await view(page, "Sheet").click();
+  await side(page).getByRole("combobox", { name: "How many of each" }).selectOption("=Copies");
+  await expect(side(page).getByText("“1,000” counts as 1000 labels.")).toBeVisible();
+  await expect(side(page).getByText("“two” is not a whole number. 1 label is printed for this row.")).toBeVisible();
+  // 1000 + 12 + 1 + 1, ten on a sheet.
+  await expect(page.getByText("1014 labels, 102 sheets")).toBeVisible();
+  await side(page).getByRole("button", { name: "Show the first one" }).scrollIntoViewIfNeeded();
+  await shoot(page, "app-copies");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  await expect(question(page)).toContainText("1 row has no clear number of copies.");
+  await question(page).getByRole("button", { name: "Show the first one" }).click();
+  await expect(page.getByRole("textbox", { name: "Number of the label" })).toHaveValue("1014");
+  await cell(page, "Copies", 4).fill("2");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("All 1015 labels are ready")).toBeVisible();
+  const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  expect(readPdf(bytes).pages).toBe(102);
+});
+
+test("another version of a list keeps the copies and the order, and says which columns are a guess", async ({ page }) => {
+  await openEditor(page);
+  await files(page).setInputFiles(csv("May.csv", "Guest,City,Seats\nRae,Oslo,2\nDia,Lima,1\nTom,Bern,1\n"));
+  await expect(cell(page, "Guest", 3)).toHaveValue("Tom");
+  await page.locator(".grid").getByRole("button", { name: "City", exact: true }).click();
+  await page.getByRole("button", { name: "Sort upwards" }).click();
+  await view(page, "Sheet").click();
+  const copies = side(page).getByRole("combobox", { name: "How many of each" });
+  await copies.selectOption("=Seats");
+  await expect(page.getByText("4 labels, 1 sheet")).toBeVisible();
+  // The columns stand in another order, and somebody likes capitals.
+  await files(page).setInputFiles(csv("June.csv", "SEATS,City,Guest\n3,Rome,Ivo\n4,Cork,Eda\n"));
+  await expect(cell(page, "Guest", 2)).toHaveValue("Ivo");
+  await expect(copies).toHaveValue("=SEATS");
+  await expect(page.getByText("7 labels, 1 sheet")).toBeVisible();
+  await expect(cell(page, "City", 1)).toHaveValue("Cork");
+  await expect(says(page)).not.toContainText("guess");
+  await files(page).setInputFiles(csv("July.csv", "Person,City\nIvo,Rome\nEda,Cork\n"));
+  await expect(says(page)).toContainText("Check the label, because these columns are only a guess: “Person” for “Guest”.");
+  await shoot(page, "app-guessed-columns");
+  await expect(copies).toHaveValue("");
+});
+
+test("says what a spreadsheet hides, and which of two tables it opens", async ({ page }) => {
+  await openEditor(page);
+  const jars = xlsx.utils.aoa_to_sheet([["Jar", "Price"], ["Plum", 3], ["Fig", 4], ["Pear", 5]]);
+  jars["!rows"] = [{}, {}, { hidden: true }];
+  jars.B4 = { t: "e", v: 0x2a, w: "#N/A" };
+  await files(page).setInputFiles([workbook("Jars.xlsx", { Jars: jars }), csv("Crates.csv", "Crate\nOak\n")]);
+  await expect(says(page)).toContainText("Opened Jars.xlsx");
+  await expect(says(page)).toContainText("2 rows, 2 columns. Only one table can be open at a time, so the others were left out. What is hidden in the spreadsheet was left out. 1 cell holds an error such as #N/A and stays empty.");
+  await shoot(page, "app-table-notes");
+  await expect(cell(page, "Jar", 2)).toHaveValue("Pear");
+  await expect(cell(page, "Price", 2)).toHaveValue("");
+});
+
+test("a later picture takes the place of an older one with the same name, for good", async ({ page }) => {
+  const plain = (name: string, colour: [number, number, number]) => png(60, 60, () => [...colour, 255], name);
+  const [green, blue] = [[31, 111, 74], [29, 79, 145]] as [number, number, number][];
+  await openEditor(page);
+  await files(page).setInputFiles(csv("Signs.csv", "Name,Sign\nRae,logo\nDia,logo\n"));
+  await expect(cell(page, "Name", 2)).toHaveValue("Dia");
+  await side(page).getByRole("button", { name: "Empty label" }).click();
+  await files(page).setInputFiles([plain("logo.png", green)]);
+  await expect(side(page).getByRole("heading", { name: "Picture" })).toBeVisible();
+  const place = async (x: string, y: string) => {
+    for (const [name, value] of [["Width", "20"], ["Height", "20"], ["From the left", x], ["From the top", y]] as const) await side(page).getByRole("textbox", { name, exact: true }).fill(value);
+  };
+  await place("5", "5");
+  // A second one just like it, further to the right. It keeps the green picture, and the first follows the column.
+  await page.keyboard.press("Escape");
+  await side(page).getByRole("button", { name: "logo.png" }).click();
+  await page.keyboard.press("ControlOrMeta+d");
+  await place("60", "5");
+  await page.keyboard.press("Escape");
+  await side(page).getByRole("button", { name: "logo.png" }).last().click();
+  await expect(side(page).getByRole("textbox", { name: "From the left" })).toHaveValue("5");
+  await side(page).getByRole("combobox", { name: "Which picture" }).selectOption("=Sign");
+  const [choose] = await Promise.all([page.waitForEvent("filechooser"), side(page).getByRole("button", { name: "Add the picture files" }).click()]);
+  await choose.setFiles([plain("logo.png", blue)]);
+  const both = async () => [await colourAt(page, 15, 15), await colourAt(page, 70, 15)];
+  await expect.poll(both).toEqual([blue, green]);
+  // The same table with its columns in capitals.
+  await files(page).setInputFiles(csv("Signs 2.csv", "NAME,SIGN\nRae,logo\nDia,logo\n"));
+  await expect(cell(page, "NAME", 2)).toHaveValue("Dia");
+  await expect.poll(both).toEqual([blue, green]);
+  await expect(page.getByText("Kept on this device")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await settle(page, 900);
+  await expect(cell(page, "NAME", 2)).toHaveValue("Dia");
+  await expect.poll(both).toEqual([blue, green]);
+  await shoot(page, "app-same-name");
+});
+
+test("looking at other designs never costs anybody their work", async ({ page }) => {
+  const from = async (link: string) => {
+    await page.goto("/");
+    await settle(page);
+    await page.getByRole("link", { name: link }).click();
+    await page.waitForURL("**/editor/");
+    await settle(page, 700);
+    // Long enough for the draft to be written.
+    await page.waitForTimeout(1200);
+  };
+  const earlier = async () => {
+    await bar(page, "More").click();
+    await page.getByRole("button", { name: "Open your earlier work" }).click();
+  };
+  await openEditor(page);
+  await cell(page, "Name", 2).fill("Edda Holm");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Kept on this device")).toBeVisible();
+  // Two looks at a sample. Nobody has done anything to the first of them, so it is no work to keep.
+  await from("Start with the jar label");
+  await expect(page.getByText("Your earlier work is still here.")).toBeVisible();
+  await from("Start with the name badge");
+  await expect(page.getByText("Your earlier work is still here.")).toBeVisible();
+  await earlier();
+  await expect(cell(page, "Name", 2)).toHaveValue("Edda Holm");
+  // Back at the badge, and this time something is changed.
+  await bar(page, "Undo").click();
+  await expect(cell(page, "Name", 2)).toHaveValue("Julian Park");
+  await cell(page, "Name", 2).fill("Ole Berg");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(1200);
+  await from("Start with the certificate");
+  await earlier();
+  const list = page.getByRole("dialog", { name: "Your earlier work" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("listitem").first()).toContainText("12 rows");
+  await shoot(page, "app-earlier-work");
+  await list.getByRole("button", { name: "Delete “The little jam fair”" }).first().click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await says(page).filter({ hasText: "Deleted" }).getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await list.getByRole("listitem").first().getByRole("button").first().click();
+  await expect(cell(page, "Name", 2)).toHaveValue("Ole Berg");
+  await page.goto("/privacy/");
+  await settle(page);
+  await expect(page.locator(".packing dl")).toContainText("Earlier work");
+});
+
+test("opens everything that the version of 22 December has stored", async ({ page }) => {
+  const old = JSON.parse(readFileSync("e2e/work-2026-12-22.json", "utf8"));
+  await page.goto("/privacy/");
+  await settle(page);
+  await store(page, { ...old, editor: { ...old.editor, at: Date.now() - 86_400_000 } });
+  await page.reload();
+  await settle(page);
+  const list = page.locator(".packing dl");
+  for (const name of ["“Cellar shelves” with 2 rows", "“Attic boxes” with 1 row", "Fair badges", "Shelf strips", "for 1 size of paper"]) await expect(list).toContainText(name);
+  await openEditor(page);
+  await expect(cell(page, "Name", 1)).toHaveValue("Ida Holm");
+  await expect(side(page).getByRole("button", { name: "Jam of {Jam}" })).toBeVisible();
+  await expect(side(page).getByRole("button", { name: "Fair badges", exact: true })).toBeVisible();
+  await view(page, "Sheet").click();
+  await expect(page.getByText("4 labels, 1 sheet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Place 2, used" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Place 3, Ida Holm" })).toBeVisible();
+  await expect(side(page).getByText("Corrected for this paper")).toBeVisible();
+  await expect(side(page).getByRole("combobox", { name: "Label stock" })).toContainText("Shelf strips");
+  await bar(page, "More").click();
+  await page.getByRole("button", { name: "Open your earlier work" }).click();
+  await expect(cell(page, "Name", 1)).toHaveValue("Rae Quill");
+});
+
+test("an open menu stays with its button when the window changes", async ({ page }) => {
+  await openEditor(page);
+  await bar(page, "More").click();
+  const beside = async () => {
+    const [button, menu] = await Promise.all([bar(page, "More").boundingBox(), page.locator(".menu:popover-open").boundingBox()]);
+    return button && menu ? [Math.abs(button.x + button.width - menu.x - menu.width), Math.abs(button.y + button.height + 6 - menu.y)].map(Math.round) : [];
+  };
+  expect(await beside()).toEqual([0, 0]);
+  await page.setViewportSize({ width: 1180, height: 760 });
+  await expect.poll(beside).toEqual([0, 0]);
+});
+
+test("a sheet that is used up makes room for a new one, and a correction that was forgotten comes back", async ({ page }) => {
+  await openEditor(page);
+  await view(page, "Sheet").click();
+  await side(page).getByRole("textbox", { name: "Skip the first" }).fill("9");
+  await expect(page.getByRole("button", { name: "Place 9, used" })).toBeVisible();
+  await page.getByRole("button", { name: "Place 10, Leila Santos" }).click();
+  await expect(says(page)).toContainText("This sheet is used up, so the labels start on a new one.");
+  await expect(page.getByRole("button", { name: "Place 1, Leila Santos" })).toBeVisible();
+  await says(page).getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Place 9, used" })).toBeVisible();
+
+  const match = side(page).getByRole("button", { name: "Match your printer" });
+  const corrected = side(page).getByText("Corrected for this paper");
+  await match.click();
+  await page.getByRole("textbox", { name: "Left edge of the paper to the cross" }).fill("21.5");
+  await page.getByRole("button", { name: "Correct my PDFs" }).click();
+  await expect(corrected).toBeVisible();
+  await match.click();
+  await page.getByRole("button", { name: "Forget the correction" }).click();
+  await expect(corrected).toHaveCount(0);
+  await says(page).filter({ hasText: "without a correction" }).getByRole("button", { name: "Undo" }).click();
+  await expect(corrected).toBeVisible();
+});
+
+test("asks before it sends labels with mistakes to another app", async ({ page }) => {
+  await openEditor(page);
+  await cell(page, "Code", 1).fill("2000000000016");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "1 label needs a look" })).toBeVisible();
+  const [send, menu] = [page.locator(".bar-send"), page.locator(".k-menu:popover-open")];
+  await send.click();
+  await expect(question(page)).toContainText("1 label would come out with a crossed-out box instead of its code.");
+  await expect(menu).toHaveCount(0);
+  await question(page).getByRole("button", { name: "Send anyway" }).click();
+  await expect(menu).toBeVisible();
+  // Nobody is asked twice about the same labels.
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await send.click();
+  await expect(menu).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+});
+
+test("reads the short numbers of small packs and the long ones of cartons, and leaves a code out where there is none", async ({ page }) => {
+  await openEditor(page);
+  await files(page).setInputFiles(csv("Sweets.csv", "Sweet,EAN,Carton\nToffee,96385074,15400141288763\nFudge,73513537,10012345000017\nMint,,\n"));
+  await expect(page.getByRole("button", { name: "1 label needs a look" })).toBeVisible();
+  await side(page).getByRole("button", { name: "{EAN}" }).click();
+  await expect(side(page).getByText("Scans as 96385074")).toBeVisible();
+  await shoot(page, "app-ean8");
+  await side(page).getByRole("checkbox", { name: "Leave the code out where its text is empty" }).check();
+  await expect(page.getByText("All 3 labels are ready")).toBeVisible();
+  await side(page).getByRole("radio", { name: "ITF-14" }).check({ force: true });
+  await side(page).getByRole("textbox", { name: "Text of the code" }).fill("{Carton}");
+  await expect(side(page).getByText("Scans as 15400141288763")).toBeVisible();
+  await expect(page.getByText("All 3 labels are ready")).toBeVisible();
+  await shoot(page, "app-itf14");
+});
+
+test("a started sheet lies the same way round in Arabic", async ({ page }) => {
+  const first = async (lang: string) => {
+    await page.goto(`/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page, 600);
+    const [sheet, spot] = await Promise.all([page.locator(".started .sheet").last().boundingBox(), page.locator(".started button.spot").first().boundingBox()]);
+    return sheet && spot ? (spot.x - sheet.x) / sheet.width : -1;
+  };
+  // 4.65 mm of 210 mm from the left edge, wherever the words begin.
+  expect(await first("en")).toBeCloseTo(4.65 / 210, 2);
+  expect(await first("ar")).toBeCloseTo(4.65 / 210, 2);
+});

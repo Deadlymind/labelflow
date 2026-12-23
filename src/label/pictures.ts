@@ -1,4 +1,5 @@
 // Pictures used on labels. They live in this tab and, with a draft, in the storage of this browser.
+import { picture as packedPicture } from "@/kit/picture";
 import { LabelError } from "./problem";
 
 export type Picture = {
@@ -10,6 +11,8 @@ export type Picture = {
   h: number;
 };
 type Loaded = Picture & { image: ImageBitmap };
+/** Whether something from the storage is a picture. */
+export const isPicture = (data: unknown): data is Picture => typeof data === "object" && data !== null && "id" in data && "blob" in data && (data as Picture).blob instanceof Blob;
 
 const byId = new Map<string, Loaded>();
 const byName = new Map<string, Loaded>();
@@ -57,9 +60,7 @@ async function shrink(blob: Blob): Promise<{ image: ImageBitmap; blob: Blob }> {
   context.drawImage(drawn, 0, 0, canvas.width, canvas.height);
   drawn.close();
   const photo = /^image\/(jpeg|webp|avif)$/.test(blob.type);
-  const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, photo ? "image/webp" : "image/png", 0.92));
-  if (!result) throw new Error("No blob");
-  return { image: await createImageBitmap(canvas), blob: result };
+  return { image: await createImageBitmap(canvas), blob: await packedPicture(canvas, photo ? "image/webp" : "image/png", 0.92) };
 }
 
 /** Drawings have no size in pixels, so they are drawn large once. */
@@ -102,13 +103,21 @@ export async function addPicture(file: File): Promise<Picture> {
   return picture;
 }
 
-/** Brings pictures back from a draft or a saved design. */
-export async function restorePictures(pictures: readonly Picture[]): Promise<void> {
+/** An id begins with the time the picture was added. Of two files with one name, the later one counts, as it did on that day. */
+export const inOrder = <T extends Pick<Picture, "id">>(pictures: readonly T[]): T[] => pictures.toSorted((a, b) => (a.id.slice(0, 8) < b.id.slice(0, 8) ? -1 : a.id.slice(0, 8) > b.id.slice(0, 8) ? 1 : 0));
+
+/**
+ * Brings pictures back. Those of a whole piece of work bring their names along: where a cell says "logo", it means the logo of that work.
+ * A saved design is put under the work that is open, so its pictures only take names that are still free.
+ */
+export async function restorePictures(pictures: readonly Picture[], names: "all" | "free" = "all"): Promise<void> {
   let any = false;
-  for (const picture of pictures) {
-    if (byId.has(picture.id)) continue;
+  for (const picture of inOrder(pictures)) {
     try {
-      keep({ ...picture, image: await createImageBitmap(picture.blob) });
+      const loaded = byId.get(picture.id) ?? { ...picture, image: await createImageBitmap(picture.blob) };
+      const name = plainName(picture.name);
+      byId.set(loaded.id, loaded);
+      if (names === "all" || !byName.has(name)) byName.set(name, loaded);
       any = true;
     } catch {
       // The label shows that this picture is missing, and the visitor can choose it again.

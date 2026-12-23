@@ -1,15 +1,21 @@
 // Looks at one label the way a scanner and a printer will, and says what will not come out right.
 import { finest, problemOf } from "./codes";
+import { isShortened, shortened } from "./codes/ean13";
 import type { CodePart, Design, Part, Rect, ShapePart } from "./design";
 import { codeLayout, inner, type Ready, type Ruler, settingOf, textIn, type Values } from "./draw";
 import { missingFields } from "./fields";
 import type { Problem } from "./problem";
 
+/** What it would mean on the paper: a crossed-out code, a text that is cut or not to be seen, a code that scanners have trouble with, a gap for a picture, tiny letters. */
+export type About = "crossed" | "text" | "scan" | "picture" | "small";
 export type Finding = Problem & {
   part: string;
   /** "stop" cannot be printed as it is, "look" prints but deserves a look. */
   weight: "stop" | "look";
+  about: About;
 };
+/** Letters below this size, in points, are hard to read on paper. */
+const legible = 5;
 
 const mm = (value: number) => Number(value.toFixed(value < 1 ? 2 : 1));
 const short = (text: string) => (text.length > 40 ? `${text.slice(0, 38)}…` : text.replace(/\n/g, " "));
@@ -25,7 +31,7 @@ const scanned = (code: CodePart["code"], colour: string) => (code === "qr" ? bri
 export const tooPale = (code: CodePart["code"], colour: string): boolean => scanned(code, colour) > 0.5;
 
 /** What stands where on one label: the words of each part, how they are set, and where they leave ink. */
-type Look = { text: string; spills?: boolean; ink?: Rect };
+type Look = { text: string; spills?: boolean; /** The size of the letters, in points. */ points?: number; ink?: Rect };
 /** The size of a picture, or undefined when it is not there. */
 type Pictures = (key: string) => { w: number; h: number } | undefined;
 
@@ -34,11 +40,11 @@ function lookAt(ready: Ready, part: Part, values: Values, ruler: Ruler, pictures
   const text = textIn(ready, part, values);
   if (part.kind === "text") {
     if (!text.trim()) return { text };
-    const { font, lines, size, top, first, step, spills } = settingOf(part, text, ruler);
+    const { font, lines, size, top, first, step, spills, points } = settingOf(part, text, ruler);
     const wide = Math.max(...lines.map(ruler(font, part.weight))) * size;
-    return { text, spills, ink: turned(part, { x: part.align === "left" ? 0 : part.align === "center" ? (w - wide) / 2 : w - wide, y: top, w: wide, h: first - top + (lines.length - 1) * step }) };
+    return { text, spills, points, ink: turned(part, { x: part.align === "left" ? 0 : part.align === "center" ? (w - wide) / 2 : w - wide, y: top, w: wide, h: first - top + (lines.length - 1) * step }) };
   }
-  if (part.kind === "code") return { text, ink: turned(part, codeBox(part)) };
+  if (part.kind === "code") return part.optional && !text.trim() ? { text } : { text, ink: turned(part, codeBox(part)) };
   if (part.kind === "picture") {
     const picture = pictures(part.from ? text : part.picture);
     if (!picture) return { text };
@@ -78,16 +84,22 @@ function within({ x, y, w, h }: Rect, box: ShapePart): boolean {
   return a > 0 && b > 0 && (dx / a) ** 2 + (dy / b) ** 2 <= 1;
 }
 
+type Quiet = Pick<ReturnType<typeof codeLayout>, "module" | "quiet">;
+/** A code with the empty space that scanners need, or a part of it: at the sides of bars, and all around a QR code. */
+function zoneOf(code: CodePart, { module, quiet }: Quiet, part = 1): Rect {
+  const box = codeBox(code);
+  const [left, right] = quiet.map((count) => count * module * part);
+  const above = code.code === "qr" ? left : 0;
+  return turned(code, { x: box.x - left, y: box.y - above, w: box.w + left + right, h: box.h + 2 * above });
+}
+const roomBeside = ({ module, quiet }: Quiet) => ({ width: mm(Math.max(...quiet) * module) });
+
 type Looks = ReadonlyMap<Part, Look>;
 const covered: Problem = { text: "Something else lies on this code. Scanners need its place for themselves." };
 /** What keeps a scanner from seeing a code that is right in itself. */
-function disturbance(parts: readonly Part[], code: CodePart, { module, quiet }: Pick<ReturnType<typeof codeLayout>, "module" | "quiet">, looks: Looks): Problem | undefined {
-  const box = codeBox(code);
-  const own = turned(code, box);
-  const [left, right] = quiet.map((count) => count * module);
-  // Bars need empty space at their sides, a QR code all around.
-  const above = code.code === "qr" ? left : 0;
-  const free = turned(code, { x: box.x - left, y: box.y - above, w: box.w + left + right, h: box.h + 2 * above });
+function disturbance(parts: readonly Part[], code: CodePart, layout: Quiet, looks: Looks): Problem | undefined {
+  const own = turned(code, codeBox(code));
+  const free = zoneOf(code, layout);
   const light = (colour: string) => scanned(code.code, colour) - scanned(code.code, code.colour) >= 0.4;
   const layer = parts.indexOf(code);
   let tight = false;
@@ -114,7 +126,7 @@ function disturbance(parts: readonly Part[], code: CodePart, { module, quiet }: 
     const frame = area && !area.fill && within(free, area);
     if (!pale && !frame) tight = true;
   }
-  return tight ? { text: "Something is too close to this code. Scanners need {width} mm of empty space beside it.", values: { width: mm(Math.max(left, right)) } } : undefined;
+  return tight ? { text: "Something is too close to this code. Scanners need {width} mm of empty space beside it.", values: roomBeside(layout) } : undefined;
 }
 
 /** The colour below a text, as far as it can be known: a picture may be anything. */
@@ -134,27 +146,33 @@ export function inspect(ready: Ready, values: Values, ruler: Ruler, pictures: Pi
   const { design } = ready;
   const found: Finding[] = [];
   const looks = new Map(design.parts.map((part) => [part, lookAt(ready, part, values, ruler, pictures)]));
-  const leaves = ({ x, y, w, h }: Rect) => x < -0.3 || y < -0.3 || x + w > design.w + 0.3 || y + h > design.h + 0.3;
-  for (const [part, { text, spills, ink }] of looks) {
-    const look = (problem: Problem) => found.push({ part: part.id, weight: "look", ...problem });
+  const beyond = ({ x, y, w, h }: Rect, by: number) => x < -by || y < -by || x + w > design.w + by || y + h > design.h + by;
+  const leaves = (ink: Rect) => beyond(ink, 0.3);
+  for (const [part, { text, spills, points = legible, ink }] of looks) {
+    const look = (about: About, problem: Problem) => found.push({ part: part.id, weight: "look", about, ...problem });
     if (part.kind === "code") {
+      if (!ink) continue;
       const problem = problemOf(part.code, text, part.level);
       if (problem) {
-        found.push({ ...problem, part: part.id, weight: "stop" });
+        found.push({ ...problem, part: part.id, weight: "stop", about: "crossed" });
         continue;
       }
-      if (tooPale(part.code, part.colour)) look({ text: part.code === "qr" ? "This colour is too light for a code. Choose a darker one." : "Shop scanners see with red light, so they cannot read bars in this colour. Black, blue and green work." });
-      const layout = codeLayout(part, text);
-      if (layout.module < finest[part.code] - 0.001) look({ text: "The bars are {width} mm thin. Scanners like {needed} mm or more: make the code larger.", values: { width: mm(layout.module), needed: finest[part.code] } });
+      if (isShortened(text)) look("scan", shortened);
+      if (tooPale(part.code, part.colour)) look("scan", { text: part.code === "qr" ? "This colour is too light for a code. Choose a darker one." : "Shop scanners see with red light, so they cannot read bars in this colour. Black, blue and green work." });
+      const layout = codeLayout(part, text, ruler);
+      if (layout.module < finest[part.code] - 0.001) look("scan", { text: "The bars are {width} mm thin. Scanners like {needed} mm or more: make the code larger.", values: { width: mm(layout.module), needed: finest[part.code] } });
       const disturbed = disturbance(design.parts, part, layout, looks);
-      if (disturbed) look(disturbed);
-      if (ink && leaves(ink)) look({ text: "This code sticks out over the edge of the label." });
+      if (disturbed) look("scan", disturbed);
+      if (leaves(ink)) look("scan", { text: "This code sticks out over the edge of the label." });
+      // Paper or cardboard often goes on beyond the edge, so a little less is no reason to worry.
+      else if (beyond(zoneOf(part, layout, 0.6), 0.05)) look("scan", { text: "This code is too close to the edge of the label. Scanners need {width} mm of empty space beside it.", values: roomBeside(layout) });
     } else if (part.kind === "text" && ink) {
-      if (spills) look({ text: "“{text}” does not fit into its place.", values: { text: short(text) } });
-      else if (leaves(ink)) look({ text: "“{text}” sticks out over the edge of the label.", values: { text: short(text) } });
+      if (spills) look("text", { text: "“{text}” does not fit into its place.", values: { text: short(text) } });
+      else if (leaves(ink)) look("text", { text: "“{text}” sticks out over the edge of the label.", values: { text: short(text) } });
+      else if (points < legible - 0.01 && points < part.size - 0.01) look("small", { text: "“{text}” only fits in letters of {size} pt. That is hard to read.", values: { text: short(text), size: mm(points) } });
       const ground = groundOf(design.parts, part, ink, looks);
-      if (ground && Math.abs(bright(ground) - bright(part.colour)) < 0.08) look({ text: "“{text}” has the colour of its ground, so nobody will see it.", values: { text: short(text) } });
-    } else if (part.kind === "picture" && !ink && (!part.from || text.trim())) look({ text: part.from ? "There is no picture called “{name}”." : "This picture is missing. Choose it again.", values: { name: part.from ? text : part.picture } });
+      if (ground && Math.abs(bright(ground) - bright(part.colour)) < 0.08) look("text", { text: "“{text}” has the colour of its ground, so nobody will see it.", values: { text: short(text) } });
+    } else if (part.kind === "picture" && !ink && (!part.from || text.trim())) look("picture", { text: part.from ? "There is no picture called “{name}”." : "This picture is missing. Choose it again.", values: { name: part.from ? text : part.picture } });
   }
   return found;
 }

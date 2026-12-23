@@ -1,6 +1,7 @@
 // The table behind the labels: one row, one label.
 import { numberField } from "./fields";
 import { LabelError } from "./problem";
+import { sortBy } from "./sorting";
 
 export type Row = {
   id: number;
@@ -18,28 +19,34 @@ export const most = { rows: 5000, columns: 80, letters: 4000 };
 
 const tidy = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\u0000/g, "");
 
-/** Column names without doubles: a second "Name" becomes "Name 2". A column called "#" gives way to the running number. */
+const low = (name: string) => name.toLocaleLowerCase();
+/**
+ * Column names without doubles: a second "Name" becomes "Name 2". A name that stands in the file stays with its column,
+ * so the double takes the next number when there is a "Name 2" already. A column called "#" gives way to the running number.
+ */
 export function uniqueNames(names: readonly string[], unnamed: (number: number) => string): string[] {
+  // Braces would end the column's place in a text too early.
+  const wanted = names.map((name) => name.replace(/[{}\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80));
+  const given = new Set(wanted.map(low));
   const used = new Set([numberField]);
-  return names.map((name, index) => {
-    // Braces would end the column's place in a text too early.
-    const wanted = name.replace(/[{}\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || unnamed(index + 1);
-    let free = wanted;
-    for (let count = 2; used.has(free.toLocaleLowerCase()); count += 1) free = `${wanted} ${count}`;
-    used.add(free.toLocaleLowerCase());
+  return wanted.map((name, index) => {
+    const own = name || unnamed(index + 1);
+    let free = own;
+    for (let count = 2; used.has(low(free)) || ((free !== own || !name) && given.has(low(free))); count += 1) free = `${own} ${count}`;
+    used.add(low(free));
     return free;
   });
 }
 
-type Shape = { name: string; header?: boolean; unnamed: (number: number) => string };
+type Shape = { name: string; header?: boolean; unnamed: (number: number) => string; /** Rows of the file beyond the ones given here. */ beyond?: number };
 
 /** Turns the raw cells of a file into a table. The first row that is not blank holds the column names, unless `header` is false. */
-export function tableFrom(raw: readonly (readonly string[])[], { name, header = true, unnamed }: Shape): Table {
+export function tableFrom(raw: readonly (readonly string[])[], { name, header = true, unnamed, beyond = 0 }: Shape): Table {
   const filled = raw.map((row) => row.map((cell) => tidy(cell).trimEnd())).filter((row) => row.some((cell) => cell.trim()));
   if (!filled.length) throw new LabelError("This table is empty.");
   let width = 0;
   for (const row of filled) for (let index = row.length - 1; index >= width; index -= 1) if (row[index].trim()) width = index + 1;
-  const count = filled.length - (header ? 1 : 0);
+  const count = filled.length - (header ? 1 : 0) + beyond;
   if (count < 1) throw new LabelError("This table has column names but no rows yet.");
   if (count > most.rows) throw new LabelError("This table has {count} rows. LabelFlow takes up to {most} at a time, so split the file first.", { count, most: most.rows });
   if (width > most.columns) throw new LabelError("This table has {count} columns. LabelFlow takes up to {most}.", { count: width, most: most.columns });
@@ -54,79 +61,90 @@ export function tableFrom(raw: readonly (readonly string[])[], { name, header = 
   };
 }
 
-/** Comma, semicolon, tab or bar: the one that splits the first lines most evenly. */
+const signs = [",", ";", "\t", "|"];
+/** Comma, semicolon, tab or bar: the one that splits the first rows most evenly. */
 export function delimiterOf(text: string): string {
-  const signs = [",", ";", "\t", "|"];
-  const counts = signs.map(() => [0]);
-  let quoted = false;
-  for (let at = 0, lines = 1; at < text.length && at < 200_000 && lines <= 12; at += 1) {
-    const sign = text[at];
-    if (sign === '"') quoted = !quoted;
-    else if (!quoted && sign === "\n") {
-      if (counts.some((count) => count[count.length - 1])) lines += 1;
-      for (const count of counts) count.push(0);
-    } else if (!quoted) {
-      const index = signs.indexOf(sign);
-      if (index >= 0) counts[index][counts[index].length - 1] += 1;
-    }
-  }
+  const head = text.slice(0, 200_000).replace(/\r\n?/g, "\n");
   let best = ",";
   let highest = 0;
-  counts.forEach((perLine, index) => {
-    const lines = perLine.filter((count) => count > 0);
-    if (!lines.length) return;
-    const usual = lines.toSorted((a, b) => a - b)[lines.length >> 1];
-    const steady = lines.filter((count) => count === usual).length / perLine.filter((_, line) => counts.some((other) => other[line])).length;
-    const score = steady * (1 + Math.min(usual, 20) / 20) * (signs[index] === "\t" ? 1.2 : 1);
-    if (score > highest) [highest, best] = [score, signs[index]];
-  });
+  for (const sign of signs) {
+    // Lines without any of the signs are titles.
+    const rows = split(head, sign, 16).filter(([first, ...rest]) => rest.length || signs.some((other) => first.includes(other)));
+    const counts = rows.map((row) => row.length - 1).filter((count) => count > 0);
+    if (!counts.length) continue;
+    const usual = counts.toSorted((a, b) => a - b)[counts.length >> 1];
+    const steady = counts.filter((count) => count === usual).length / rows.length;
+    const score = steady * (1 + Math.min(usual, 20) / 20) * (sign === "\t" ? 1.2 : 1);
+    if (score > highest) [highest, best] = [score, sign];
+  }
   return best;
+}
+
+/**
+ * The quote that closes the cell opened at `open`, or -1 when that one is no more than a sign, such as the inches in `Pipe,"2 in`.
+ * A closing quote stands at the end of its cell. One in the middle belongs to the text, even where nobody doubled it.
+ */
+function closingOf(text: string, open: number, delimiter: string, strict: boolean): number {
+  for (let at = text.indexOf('"', open + 1); at >= 0; at = text.indexOf('"', at + 1)) {
+    if (text[at + 1] === '"') {
+      at += 1;
+      continue;
+    }
+    let next = at + 1;
+    while (text[next] === " ") next += 1;
+    if (next >= text.length || text[next] === delimiter || text[next] === "\n") return at;
+    if (strict) return -1;
+    // Another cell begins with a quote on a later line, so this one was never closed.
+    let before = at - 1;
+    while (text[before] === " ") before -= 1;
+    if ((text[before] === delimiter || text[before] === "\n") && text.lastIndexOf("\n", at) > open) return -1;
+  }
+  return -1;
+}
+
+/** Splits a text into rows and cells. `limit` stops it early. */
+function split(text: string, delimiter: string, limit = Number.POSITIVE_INFINITY): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  const endRow = () => {
+    row.push(cell);
+    rows.push(row);
+    row = [];
+    cell = "";
+  };
+  let at = 0;
+  for (; at < text.length && rows.length < limit; at += 1) {
+    const sign = text[at];
+    if (sign === '"' && !cell.trim()) {
+      // After a blank it opens a cell only if everything about it is right: `Ann, "Leeds, UK"`.
+      const end = closingOf(text, at, delimiter, cell !== "");
+      if (end >= 0) {
+        cell = text.slice(at + 1, end).replaceAll('""', '"');
+        at = end;
+        while (text[at + 1] === " ") at += 1;
+        // An empty cell in quotes is a cell all the same.
+        if (at + 1 >= text.length) endRow();
+        continue;
+      }
+    }
+    if (sign === delimiter) {
+      row.push(cell);
+      cell = "";
+    } else if (sign === "\n") endRow();
+    else cell += sign;
+  }
+  if (rows.length < limit && (cell || row.length)) endRow();
+  return rows;
 }
 
 /** Reads CSV or TSV with quoted cells, doubled quotes and line breaks inside cells. */
 export function parseText(text: string, known?: string): string[][] {
-  const whole = text.replace(/^\uFEFF/, "");
+  const whole = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   // Some programs tell Excel in a line of its own which sign stands between the cells.
-  const told = known === undefined ? /^sep=(.)[ \t]*(\r\n?|\n)/i.exec(whole) : null;
+  const told = known === undefined ? /^sep=(.)[ \t]*\n/i.exec(whole) : null;
   const source = told ? whole.slice(told[0].length) : whole;
-  const delimiter = known ?? told?.[1] ?? delimiterOf(source);
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  let fresh = true;
-  const endCell = () => {
-    row.push(cell);
-    cell = "";
-    fresh = true;
-  };
-  const endRow = () => {
-    endCell();
-    rows.push(row);
-    row = [];
-  };
-  for (let at = 0; at < source.length; at += 1) {
-    const sign = source[at];
-    if (quoted) {
-      if (sign !== '"') cell += sign;
-      else if (source[at + 1] === '"') {
-        cell += '"';
-        at += 1;
-      } else quoted = false;
-    } else if (sign === '"' && fresh) {
-      quoted = true;
-      fresh = false;
-    } else if (sign === delimiter) endCell();
-    else if (sign === "\n" || sign === "\r") {
-      if (sign === "\r" && source[at + 1] === "\n") at += 1;
-      endRow();
-    } else {
-      cell += sign;
-      fresh = false;
-    }
-  }
-  if (cell || row.length || quoted) endRow();
-  return rows;
+  return split(source, known ?? told?.[1] ?? delimiterOf(source));
 }
 
 /** Writes a table as CSV that every spreadsheet reads. */
@@ -172,16 +190,15 @@ export function arrange(rows: readonly Row[], { query, sort, reverse, unique }: 
   if (unique) {
     const seen = new Set<string>();
     result = result.filter((row) => {
+      // A row that is not printed does not stand in for the ones that repeat it.
+      if (row.off) return true;
       const all = JSON.stringify(row.cells);
       if (seen.has(all)) return false;
       seen.add(all);
       return true;
     });
   }
-  if (sort !== null) {
-    const compare = new Intl.Collator(language, { numeric: true, sensitivity: "base" }).compare;
-    result = result.toSorted((a, b) => (reverse ? -1 : 1) * compare(a.cells[sort] ?? "", b.cells[sort] ?? ""));
-  }
+  if (sort !== null) result = sortBy(result, (row) => row.cells[sort] ?? "", reverse, language);
   return result;
 }
 
@@ -229,9 +246,14 @@ export function renameColumn(table: Table, column: number, name: string): Table 
 }
 
 const cut = (cell: string) => cell.trim().slice(0, most.letters);
+/** How many cells are too long to be kept whole. */
+export const tooLong = (raw: readonly (readonly string[])[]): number => raw.reduce((count, row) => count + row.filter((cell) => cell.trim().length > most.letters).length, 0);
+/** How many columns a block of cells needs. */
+export const widthOf = (block: readonly (readonly string[])[]): number => block.reduce((width, row) => Math.max(width, row.length), 0);
+
 /** Writes a block of cells copied from a spreadsheet, starting at one cell. Grows the table downwards and to the right. */
 export function pasteCells(table: Table, id: number, column: number, block: readonly (readonly string[])[], shown: readonly Row[], unnamed: (number: number) => string): Table {
-  const width = Math.min(most.columns, Math.max(table.columns.length, column + Math.max(...block.map((row) => row.length))));
+  const width = Math.min(most.columns, Math.max(table.columns.length, column + widthOf(block)));
   const columns = width > table.columns.length ? uniqueNames([...table.columns, ...Array.from({ length: width - table.columns.length }, () => "")], unnamed) : table.columns;
   const from = shown.findIndex((row) => row.id === id);
   const targets = shown.slice(from).map((row) => row.id);

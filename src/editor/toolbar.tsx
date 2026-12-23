@@ -143,10 +143,12 @@ type ExportProps = {
   onSheet: () => void;
   onCancel: () => void;
   make: () => Promise<File>;
+  /** Whether the file can go to another app at once. If not, `then` is called when somebody has agreed to what is wrong with it. */
+  onSend: (then: () => void) => boolean;
 };
 
 /** The red button. It stays where it is, and says how far it is while it works. */
-export function Export({ title, busy, meter, waiting, nothing, sheets, onDownload, onSheet, onCancel, make }: ExportProps) {
+export function Export({ title, busy, meter, waiting, nothing, sheets, onDownload, onSheet, onCancel, make, onSend }: ExportProps) {
   const place = useRef<HTMLDivElement>(null);
   const working = busy || waiting;
   // One takes the place of the other while the focus is on it. Without help, people who use the keyboard would start again at the top of the page.
@@ -155,6 +157,14 @@ export function Export({ title, busy, meter, waiting, nothing, sheets, onDownloa
   useEffect(() => {
     if (focused.current && document.activeElement === document.body) place.current?.querySelector<HTMLElement>(".press-main, .press-busy button")?.focus({ preventScroll: true });
   }, [working]);
+  // What is wrong with the labels has to be said before the list of apps opens: after that, everybody looks at another tab.
+  const passed = useRef(false);
+  const sendOn = () =>
+    requestAnimationFrame(() => {
+      passed.current = true;
+      place.current?.querySelector<HTMLElement>(".bar-send")?.click();
+      passed.current = false;
+    });
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only notices whether one of the buttons inside has the focus
     <div
@@ -171,7 +181,18 @@ export function Export({ title, busy, meter, waiting, nothing, sheets, onDownloa
         <Printing meter={meter} waiting={waiting} onCancel={onCancel} />
       ) : (
         <div className="press-group">
-          <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" disabled={nothing !== undefined} />
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: it only stands before the button inside, which works with the keyboard */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: the click comes from the button inside */}
+          <div
+            className="press-send"
+            onClickCapture={(event) => {
+              if (passed.current || !(event.target instanceof Element) || !event.target.closest(".bar-send") || onSend(sendOn)) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
+            <SendMenu like={{ name: fileName(title, "pdf"), type: "application/pdf" }} make={async () => [await make()]} className="btn small second bar-send" idle={nothing} />
+          </div>
           <div className="press-button">
             <button type="button" className="press-main" disabled={nothing !== undefined} title={nothing} onClick={onDownload}>
               <Download size={20} strokeWidth={2.25} aria-hidden="true" />

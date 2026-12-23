@@ -458,6 +458,50 @@
   flex: 1 1 260px;
   align-self: center;
 }
+/* Earlier work, one below the other. The name opens it. */
+.works li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1.5px solid var(--line);
+}
+.works li:last-child {
+  border-bottom: 1.5px solid var(--line);
+}
+.works li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  text-align: start;
+}
+.works li > button:first-child:hover {
+  background: var(--panel-tint);
+}
+.works li > button:first-child:focus-visible {
+  outline-offset: -3px;
+}
+.works strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.works small {
+  color: var(--panel-quiet);
+  font-size: 15px;
+}
+.troubles {
+  display: grid;
+  gap: 12px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.troubles li + li {
+  padding-top: 12px;
+  border-top: 1.5px solid var(--line);
+}
 .dialog .paste-cells {
   min-height: 190px;
   font-weight: 450;

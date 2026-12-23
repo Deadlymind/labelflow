@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { asideOf, readKey, writeKey } from "@/kit";
 import { type Design, readDesign } from "@/label/design";
 import type { Measured } from "@/label/calibrate";
-import type { Picture } from "@/label/pictures";
+import { isPicture, type Picture } from "@/label/pictures";
 import type { Stock } from "@/label/stock";
+import { type EarlierWork, readEarlier } from "./earlier";
 import { readStock } from "./project";
 
 export type SavedDesign = { id: string; name: string; design: Design; pictures: readonly Picture[] };
@@ -15,7 +16,7 @@ export const shelves = {
   draft: "editor",
   other: asideOf("editor"),
   pictures: "labelflow.pictures",
-  /** The work that was open before something else arrived from the home page. */
+  /** Work that was open before something else took its place, the latest first. */
   earlier: "labelflow.earlier",
   designs: "labelflow.designs",
   stocks: "labelflow.stocks",
@@ -84,7 +85,6 @@ export const without = <T extends Named>({ id }: Named): Change<T[]> => (list) =
 /** For undo: one thing goes back to its place, and everything that came later stays. */
 export const putBack = <T extends Named>(one: T, at: number): Change<T[]> => (list) => (list.some(({ id }) => id === one.id) ? list : list.toSpliced(at, 0, one));
 
-const isPicture = (data: unknown): data is Picture => typeof data === "object" && data !== null && "id" in data && "blob" in data && (data as Picture).blob instanceof Blob;
 const readDesigns = (data: unknown): SavedDesign[] =>
   Array.isArray(data)
     ? data.flatMap((entry: unknown): SavedDesign[] => {
@@ -104,10 +104,12 @@ const readPrinters = (data: unknown): Record<string, Measured> => {
     }),
   );
 };
+const noEarlier: EarlierWork[] = [];
 const noDesigns: SavedDesign[] = [];
 const noStocks: Stock[] = [];
 const noPrinters: Record<string, Measured> = {};
 
+export const useEarlier = () => useShelf(shelves.earlier, noEarlier, readEarlier);
 export const useDesigns = () => useShelf(shelves.designs, noDesigns, readDesigns);
 export const useStocks = () => useShelf(shelves.stocks, noStocks, readStocks);
 export const usePrinters = () => useShelf(shelves.printers, noPrinters, readPrinters);

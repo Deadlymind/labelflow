@@ -64,7 +64,8 @@ function Shelves() {
 
   const held = typeof found === "object" ? found : undefined;
   const nothing = held !== undefined && isEmpty(held);
-  const work = (one: Inventory["work"]) => (one ? <bdi data-user-content="">{plural(one.rows, "“{name}” with {count} row", "“{name}” with {count} rows", { name: one.name })}</bdi> : t("none"));
+  const title = (one: NonNullable<Inventory["work"]>) => <bdi data-user-content="">{plural(one.rows, "“{name}” with {count} row", "“{name}” with {count} rows", { name: one.name })}</bdi>;
+  const work = (one: Inventory["work"]) => (one ? title(one) : t("none"));
   const list = (names: readonly string[]) => (names.length ? <bdi data-user-content="">{names.join(", ")}</bdi> : t("none"));
   return (
     <section className="packing" aria-labelledby="packing-title">
@@ -84,10 +85,15 @@ function Shelves() {
               <dd translate="no">{work(held.other)}</dd>
             </div>
           )}
-          {held?.earlier && (
+          {held && held.earlier.length > 0 && (
             <div>
               <dt>Earlier work</dt>
-              <dd translate="no">{work(held.earlier)}</dd>
+              <dd translate="no">
+                {held.earlier.map((one, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two pieces of work may have the same name
+                  <p key={index}>{title(one)}</p>
+                ))}
+              </dd>
             </div>
           )}
           <div>

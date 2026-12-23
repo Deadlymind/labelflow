@@ -4,18 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { takeOver } from "@/handover";
 import { t } from "@/i18n";
 import { readKey, removeKey, toast, useDraft, useHistory, writeKey } from "@/kit";
-import { bind, type Design, renameIn } from "@/label/design";
+import { type Design, newId, renameIn } from "@/label/design";
+import { columnAt } from "@/label/fields";
 import { askedFor, packed, type Picture, restorePictures } from "@/label/pictures";
 import { placesOn, type Stock, stocks } from "@/label/stock";
 import { removeColumn, renameColumn, type Table } from "@/label/table";
-import { isTemplate, templateFor, type TemplateId } from "@/label/templates";
+import { isTemplate, type TemplateId } from "@/label/templates";
 import { usePictures } from "@/ui/label-canvas";
 import { useLocale } from "@/use-locale";
-import { designOf, listingOf, newProject, onStock, own, paperOf, planOf, type Project, readProject, sizeKey, startWith, tableOf, usualPaper } from "./project";
-import { shelves } from "./shelf";
+import { aside, type EarlierWork, readEarlier } from "./earlier";
+import { designOf, listingOf, newProject, onStock, own, paperOf, planOf, type Project, readProject, sizeKey, startWith, stillFree, tableOf, usualPaper, withTable, workOf } from "./project";
+import { putBack, shelves, useEarlier, without } from "./shelf";
 
-/** What another page sent along: a table from the home page, or a design or a sheet named in the address. */
-function arrival(): Project | undefined {
+/** What another page sent along: a table from the home page, or a design or a sheet named in the address. `typed` when the visitor has put words of their own into it. */
+function arrival(): { project: Project; typed: boolean } | undefined {
   const parcel = takeOver() ?? {};
   const address = new URL(location.href);
   const [design, sheet] = [address.searchParams.get("design"), address.searchParams.get("sheet")];
@@ -33,7 +35,8 @@ function arrival(): Project | undefined {
     project = { ...project, table: { name, columns, rows: rows.map((cells, index) => ({ id: index + 1, cells })) }, design: parcel.design };
   }
   if (stock) project = onStock(project, stock);
-  return parcel.used ? { ...project, used: parcel.used.filter((place) => place >= 0 && place < placesOn(project.stock)) } : project;
+  if (parcel.used) project = { ...project, used: stillFree(parcel.used.filter((place) => place >= 0 && place < placesOn(project.stock)), project.stock) };
+  return { project, typed: parcel.table !== undefined };
 }
 
 /** Every picture a project shows: the ones on the label, and the files its column names. */
@@ -41,7 +44,7 @@ function picturesIn({ design, table }: Project): string[] {
   if (typeof design === "string") return [];
   return design.parts.flatMap((part) => {
     if (part.kind !== "picture") return [];
-    const column = part.from === undefined ? -1 : (table?.columns.indexOf(part.from) ?? -1);
+    const column = columnAt(table?.columns ?? [], part.from);
     return column < 0 ? [part.picture] : (table?.rows.map((row) => row.cells[column] ?? "") ?? []);
   });
 }
@@ -73,13 +76,7 @@ const actions = (set: (next: (now: Project) => Project, label?: string) => void)
     }, label),
   template: (id: TemplateId) => set((now) => startWith(now, id)),
   stock: (stock: Stock) => set((now) => onStock(now, stock)),
-  /** Another table under the same design. The design looks for its columns there. */
-  open: (table: Table) =>
-    set((now) => {
-      const cells = table.rows.slice(0, 60).map((row) => row.cells);
-      const design = typeof now.design === "string" ? templateFor(now.design, now.stock, table) : bind(designOf(now), table.columns, cells).design;
-      return { ...now, name: "", table, design, copiesFrom: null, query: "", sort: null, reverse: false, unique: false };
-    }),
+  open: (table: Table) => set((now) => withTable(now, table).project),
   renameColumn: (column: number, name: string) =>
     set((now) => {
       const mine = own(now);
@@ -101,7 +98,9 @@ const actions = (set: (next: (now: Project) => Project, label?: string) => void)
 export type Actions = ReturnType<typeof actions>;
 
 /** A whole piece of work: what the draft, the earlier work and a saved file hold. */
-export type Kept = { project: unknown; pictures: Picture[] };
+export type Kept = { project: unknown; pictures: readonly Picture[] };
+/** The draft of a sample that nobody has changed says so. It need not be kept when other work takes its place. */
+const untouched = (data: unknown): boolean => typeof data === "object" && data !== null && (data as { untouched?: unknown }).untouched === true;
 
 export function useProject() {
   const language = useLocale();
@@ -112,37 +111,60 @@ export function useProject() {
   /** True once there is something here that would be a pity to lose. */
   const [touched, setTouched] = useState(false);
   const worth = touched || doc.canUndo;
+  /** True once somebody has worked on it, and not only looked at a sample. */
+  const [begun, setBegun] = useState(false);
+  const mine = begun || doc.canUndo;
   const [opening, setOpening] = useState(false);
-  /** Work that was open when something else arrived from the home page. It waits on a shelf of its own. */
-  const [earlier, setEarlier] = useState(false);
+
+  // Pictures are heavy, so they are written only when others come onto the label.
+  const loaded = usePictures();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a picture that arrives later has to be looked up again
+  const pictures = useMemo(() => packed(picturesIn(project)), [project.design, project.table, loaded]);
+  /** What lies on the bench, for whatever happens later. */
+  const bench = useRef({ project, pictures, mine });
   useEffect(() => {
-    readKey<Kept>(shelves.earlier).then(
-      (kept) => setEarlier((known) => known || kept !== undefined),
-      () => undefined,
-    );
-  }, []);
+    bench.current = { project, pictures, mine };
+  });
+
+  const shelf = useEarlier();
+  /** Work that has to make room for other work waits on a shelf of its own. */
+  const putAside = async ({ project: data, pictures }: Kept): Promise<EarlierWork | undefined> => {
+    const work = workOf(data);
+    if (!work) return undefined;
+    const id = (data as Partial<Project>).work || newId();
+    const entry: EarlierWork = { ...work, id, at: Date.now(), project: { ...(data as Project), work: id }, pictures };
+    await shelf.put(aside(entry));
+    return entry;
+  };
   const came = useRef<"parcel" | "nothing" | undefined>(undefined);
   const [unpacked, setUnpacked] = useState(false);
   useEffect(() => {
     if (came.current) return;
     const parcel = arrival();
     came.current = parcel ? "parcel" : "nothing";
-    reset(parcel ?? newProject("product", usualPaper()));
+    reset(parcel?.project ?? newProject("product", usualPaper()));
     if (parcel) setTouched(true);
+    if (parcel?.typed) setBegun(true);
     setUnpacked(true);
   }, [reset]);
 
   const bringBack = async ({ project: data, pictures }: Kept): Promise<boolean> => {
     const old = readProject(data);
     if (!old) return false;
+    // Undo leads back to what was open, as long as this tab is. After that the shelf does.
+    const open = bench.current;
+    if (open.mine) await putAside(open);
     await restorePictures(pictures);
-    // As a step of its own, so that undo leads back to what was open.
-    set(old);
+    set(old.work && old.work !== open.project.work ? old : { ...old, work: newId() });
     return true;
+  };
+  const openEarlier = async (work: EarlierWork) => {
+    if (await bringBack(work)) toast.success(t("Your earlier work is open again."), { id: "opened", action: { label: t("Undo"), onClick: doc.undo } });
+    else toast.info(t("There is no earlier work in this browser."), { id: "opened" });
   };
   const draft = useDraft<unknown>(
     shelves.draft,
-    worth ? project : null,
+    worth ? (mine ? project : { ...project, untouched: true }) : null,
     (data) => {
       const old = readProject(data);
       if (!old) return;
@@ -153,17 +175,15 @@ export function useProject() {
       void (async () => {
         const list = await readKey<Picture[]>(shelves.pictures).catch(() => undefined);
         const kept: Kept = { project: data, pictures: Array.isArray(list) ? list : [] };
-        if (parcel) {
-          await writeKey(shelves.earlier, kept).then(
-            () => setEarlier(true),
-            () => undefined,
-          );
-          toast.info(t("Your earlier work is still here."), { id: "earlier", duration: 15_000, action: { label: t("Open it"), onClick: () => void bringBack(kept) } });
-        } else {
+        // Where only a sample lies on the bench, work of the visitor's own may be waiting beside it.
+        const waiting = untouched(data) ? readEarlier(await readKey<unknown>(shelves.earlier).catch(() => undefined))[0] : parcel ? await putAside(kept) : undefined;
+        if (!parcel) {
           await restorePictures(kept.pictures);
           reset(old);
           setTouched(true);
+          setBegun(!untouched(data));
         }
+        if (waiting) toast.info(t("Your earlier work is still here."), { id: "earlier", duration: 15_000, action: { label: t("Open it"), onClick: () => void openEarlier(waiting) } });
       })().finally(() => setOpening(false));
     },
     2,
@@ -178,10 +198,6 @@ export function useProject() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Pictures are heavy, so they are written only when others come onto the label.
-  const loaded = usePictures();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a picture that arrives later has to be looked up again
-  const pictures = useMemo(() => packed(picturesIn(project)), [project.design, project.table, loaded]);
   const names = pictures.map((picture) => picture.id).join(" ");
   const settled = draft.ready && !opening && worth && !draft.refused;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the names say when the pictures are others
@@ -213,18 +229,23 @@ export function useProject() {
     draft,
     known,
     act,
+    /** Another table under the same design. Returns the columns that had to be guessed. */
+    openTable: (table: Table) => {
+      const { moved } = withTable(bench.current.project, table);
+      act.open(table);
+      return moved;
+    },
     /** The work with its pictures, for a file. */
     whole: (): Kept => ({ project: { ...own(project), query: "" }, pictures }),
     bringBack,
     startOver: () => set(newProject("product", paperOf(project.stock))),
-    earlier,
-    openEarlier: async () => {
-      const kept = await readKey<Kept>(shelves.earlier).catch(() => undefined);
-      if (kept && (await bringBack(kept))) toast.success(t("Your earlier work is open again."), { id: "opened", action: { label: t("Undo"), onClick: doc.undo } });
-      else {
-        setEarlier(false);
-        toast.info(t("There is no earlier work in this browser."), { id: "opened" });
-      }
+    /** Work that made room for the one that is open now. */
+    earlier: shelf.list.filter(({ id }) => id !== project.work),
+    openEarlier,
+    forgetEarlier: (work: EarlierWork) => {
+      const at = shelf.list.findIndex(({ id }) => id === work.id);
+      void shelf.put(without(work));
+      toast.info(t("Deleted “{name}”.", { name: work.name }), { id: "earlier", action: { label: t("Undo"), onClick: () => void shelf.put(putBack(work, at)) } });
     },
   };
 }

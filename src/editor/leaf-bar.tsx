@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Loader, Maximize, Minus, Plus, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
+import type { Reading } from "@/label/place";
 import { Menu } from "@/ui/menu";
 import { explain, figure } from "@/ui/words";
 import type { Checks, Found } from "./use-checks";
@@ -73,6 +74,8 @@ type VerdictProps = {
   checks: Checks;
   /** Columns the design asks for in vain. */
   missing: readonly { part: string; name: string }[];
+  /** Rows whose number of copies could not be read. */
+  guesses: readonly Reading[];
   /** How many labels there are now, and how many more did not fit into one file. */
   count: number;
   left: number;
@@ -80,10 +83,14 @@ type VerdictProps = {
   blank: boolean;
   onShow: (found: Found) => void;
   onPart: (part: string) => void;
+  onRow: (row: number) => void;
   onSheet: () => void;
 };
+const mostGuesses = 20;
+/** What a cell for the number of copies was taken for. */
+export const guessed = ({ cell, count }: Reading) => plural(count, "“{cell}” is not a whole number. {count} label is printed for this row.", "“{cell}” is not a whole number. {count} labels are printed for this row.", { cell: cell.trim() });
 /** Whether everything can be printed, and what to look at if not. */
-export function Verdict({ checks, missing, count, left, blank, onShow, onPart, onSheet }: VerdictProps) {
+export function Verdict({ checks, missing, guesses, count, left, blank, onShow, onPart, onRow, onSheet }: VerdictProps) {
   const late = useLate(checks.busy);
   if (!count) return null;
   if (blank)
@@ -94,7 +101,7 @@ export function Verdict({ checks, missing, count, left, blank, onShow, onPart, o
       </p>
     );
   // A short check changes nothing on screen until its result is there, unless there are more labels now or fewer.
-  const fine = !missing.length && !left;
+  const fine = !missing.length && !guesses.length && !left;
   if ((late || checks.count !== count) && fine)
     return (
       <p className="verdict" role="status">
@@ -118,7 +125,7 @@ export function Verdict({ checks, missing, count, left, blank, onShow, onPart, o
       button={
         <>
           <TriangleAlert size={19} aria-hidden="true" />
-          <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : missing.length ? t("A column is missing") : t("Too many labels")}</span>
+          <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : missing.length ? t("A column is missing") : left ? t("Too many labels") : t("Look at the copies")}</span>
         </>
       }
     >
@@ -139,6 +146,15 @@ export function Verdict({ checks, missing, count, left, blank, onShow, onPart, o
             </span>
           </button>
         ))}
+        {guesses.slice(0, mostGuesses).map((reading) => (
+          <button key={reading.row.id} type="button" className="menu-item" data-close="" onClick={() => onRow(reading.row.id)}>
+            <span>
+              <strong data-user-content="">{reading.row.cells.find((cell) => cell.trim()) ?? ""}</strong>
+              <small>{guessed(reading)}</small>
+            </span>
+          </button>
+        ))}
+        {guesses.length > mostGuesses && <p>{plural(guesses.length - mostGuesses, "And {count} more row.", "And {count} more rows.")}</p>}
         {checks.list.map((found) => (
           <button key={`${found.index} ${found.finding.part} ${found.finding.text}`} type="button" className="menu-item" data-close="" onClick={() => onShow(found)}>
             {!found.every && <b translate="no">{found.index + 1}</b>}

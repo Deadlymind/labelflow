@@ -3,7 +3,8 @@ import { partOf } from "@/label/design";
 import { divided, papers, stockOf } from "@/label/stock";
 import type { Table } from "@/label/table";
 import { codeColumn, newPart, newPictures } from "./parts";
-import { designOf, listingOf, newProject, onStock, own, planOf, type Project, readProject, readStock, startWith, tableOf } from "./project";
+import { aside, type EarlierWork, mostEarlier, readEarlier } from "./earlier";
+import { designOf, listingOf, newProject, onStock, own, planOf, type Project, readProject, readStock, startWith, stillFree, tableOf, withTable, workOf } from "./project";
 
 const guests: Table = {
   name: "Guests.csv",
@@ -19,7 +20,63 @@ const plan = (project: Project) => {
   return planOf(project, table, designOf(project), listingOf(project, table, "en"));
 };
 
+describe("another table under the same design", () => {
+  const sample = designOf(newProject());
+  const mine: Project = { ...own(newProject()), table: guests, design: { ...sample, parts: sample.parts.flatMap((part) => (part.kind === "text" ? [{ ...part, text: "{Guest} from {City}" }] : [])).slice(0, 1) }, copiesFrom: "Labels", sort: "City", reverse: true, unique: true, query: "oslo", used: [2] };
+  const table = (columns: string[], ...rows: string[][]): Table => ({ name: "Guests 2.csv", columns, rows: rows.map((cells, index) => ({ id: index + 1, cells })) });
+
+  it("keeps the copies, the order and the used places when the columns are there again", () => {
+    const { project, moved } = withTable(mine, table(["LABELS", "Guest", "City"], ["4", "Ivo", "Bern"]));
+    expect(project).toMatchObject({ copiesFrom: "LABELS", sort: "City", reverse: true, unique: true, query: "", used: [2] });
+    expect(moved).toEqual([]);
+    expect(plan(project).jobs).toHaveLength(4);
+    // It is another piece of work, so the old one keeps its place on the shelf.
+    expect(project.work).not.toBe(mine.work);
+  });
+
+  it("forgets a column that is gone and names those it has guessed", () => {
+    const { project, moved } = withTable(mine, table(["Person", "City"], ["Ivo", "Bern"]));
+    expect(project).toMatchObject({ copiesFrom: null, sort: "City", reverse: true });
+    expect(moved).toEqual([{ from: "Guest", to: "Person" }]);
+    expect(withTable(mine, table(["Guest", "Town"], ["Ivo", "Bern"])).project).toMatchObject({ copiesFrom: null, sort: null, reverse: false });
+  });
+});
+
+describe("work that made room for other work", () => {
+  const stored = (name: string) => JSON.parse(JSON.stringify({ ...own(newProject()), name }));
+  it("opens what the version before kept, one piece of work without a list", () => {
+    const [only, ...rest] = readEarlier({ project: stored("Jars"), pictures: [] });
+    expect(rest).toEqual([]);
+    expect(only).toMatchObject({ name: "Jars", rows: 12, at: 0, pictures: [] });
+    expect(readProject(only.project)).toMatchObject({ name: "Jars" });
+    for (const nothing of [undefined, null, 7, {}, [], [{ project: 3 }]]) expect(readEarlier(nothing)).toEqual([]);
+  });
+
+  it("keeps the latest pieces of work, each of them once", () => {
+    const entry = (id: string, at: number): EarlierWork => ({ id, at, name: id, rows: 1, project: stored(id), pictures: [] });
+    let list: readonly EarlierWork[] = [];
+    for (let day = 1; day <= 8; day += 1) list = aside(entry(`w${day}`, day))(list);
+    expect(mostEarlier).toBe(6);
+    expect(list.map(({ id }) => id)).toEqual(["w8", "w7", "w6", "w5", "w4", "w3"]);
+    expect(aside(entry("w5", 9))(list).map(({ id, at }) => [id, at])).toEqual([["w5", 9], ["w8", 8], ["w7", 7], ["w6", 6], ["w4", 4], ["w3", 3]]);
+    expect(readEarlier(list)).toEqual(list);
+  });
+
+  it("knows its name and its size", () => {
+    expect(workOf(stored("Jars"))).toEqual({ name: "Jars", rows: 12 });
+    expect(workOf({ ...stored(""), table: guests })).toEqual({ name: "Guests.csv", rows: 3 });
+    expect(workOf("nothing")).toBeUndefined();
+  });
+});
+
 describe("a project", () => {
+  it("starts on a new sheet once every place is used up", () => {
+    const places = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    expect(stillFree(places, stockOf("a4-10"))).toEqual([]);
+    expect(stillFree(places.slice(1), stockOf("a4-10"))).toHaveLength(9);
+    expect(readProject(JSON.parse(JSON.stringify({ ...newProject(), used: places })))?.used).toEqual([]);
+  });
+
   it("starts with the sample on a sheet of the usual paper", () => {
     const first = plan(newProject("product", "letter"));
     expect([first.jobs.length, first.sheets, first.title]).toEqual([12, 2, "The little jam fair"]);

@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, Pencil, Printer, SquareDashed, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Printer, SquareDashed, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
@@ -11,6 +11,7 @@ import { figure, measure } from "@/ui/words";
 import { useBench } from "./bench";
 import { correctionOf } from "./correction";
 import { SheetDrawing } from "./drawing";
+import { guessed } from "./leaf-bar";
 import { Card } from "./part-cards";
 import { paperOf } from "./project";
 import { putBack, without } from "./shelf";
@@ -54,9 +55,9 @@ function StockPick({ stock, onChange, children }: { stock: Stock; onChange: (id:
 
 /** Everything about the paper and the order on it. */
 export function SheetCards() {
-  const { act, plan, project, stocks: own, keepStocks, printers, open } = useBench();
+  const { act, plan, project, stocks: own, keepStocks, printers, open, showCell } = useBench();
   const { stock, used, numbering, copies, copiesFrom } = project;
-  const { table, jobs, sheets } = plan;
+  const { table, jobs, sheets, guesses, thousands } = plan;
   const places = placesOn(stock);
   const mine = own.some((one) => one.id === stock.id);
   // A sheet that came with a saved file may not be on the shelf of this browser.
@@ -137,7 +138,21 @@ export function SheetCards() {
         {copiesFrom === null || !table.columns.includes(copiesFrom) ? (
           <NumberField label="Copies" digits={0} min={1} max={1000} value={copies} onChange={(count) => act.settings({ copies: count }, "copies")} />
         ) : (
-          <p className="hint">An empty cell prints one label, a 0 prints none.</p>
+          <>
+            <p className="hint">An empty cell prints one label, a 0 prints none.</p>
+            {thousands && <p className="hint" translate="no">{plural(thousands.count, "“{cell}” counts as {count} label.", "“{cell}” counts as {count} labels.", { cell: thousands.cell.trim() })}</p>}
+            {guesses.length > 0 && (
+              <>
+                <p className="says" data-bad="" role="status">
+                  <TriangleAlert size={18} aria-hidden="true" />
+                  <span translate="no">{guesses.length > 1 ? plural(guesses.length, "{count} row has no clear number of copies.", "{count} rows have no clear number of copies.") : guessed(guesses[0])}</span>
+                </p>
+                <button type="button" className="btn small second" onClick={() => showCell(guesses[0].row.id, copiesFrom)}>
+                  Show the first one
+                </button>
+              </>
+            )}
+          </>
         )}
       </Card>
 

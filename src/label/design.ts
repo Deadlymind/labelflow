@@ -1,6 +1,6 @@
 // A label design: a size and the parts on it, from back to front. Lengths in mm, type in points.
 import type { CodeKind, Level } from "./codes";
-import { levels } from "./codes";
+import { codeKinds, levels } from "./codes";
 import { fieldsOf, missingFields, numberField, renameField } from "./fields";
 
 export const fonts = ["plain", "narrow", "serif", "hand", "mono", "stencil"] as const;
@@ -30,7 +30,7 @@ export type TextPart = Box & {
   /** Break into lines, or stay on one line. */
   wrap: boolean;
 };
-export type CodePart = Box & { kind: "code"; code: CodeKind; text: string; colour: string; /** Print the text below the bars. */ readable: boolean; level: Level };
+export type CodePart = Box & { kind: "code"; code: CodeKind; text: string; colour: string; /** Print the text below the bars. */ readable: boolean; level: Level; /** Where its text is empty, there is no code. Otherwise a crossed-out box says that one is missing. */ optional?: boolean };
 export type PicturePart = Box & { kind: "picture"; picture: string; fit: "contain" | "cover"; /** A column with file names, for a picture on each label. */ from?: string };
 export type LinePart = Box & { kind: "line"; colour: string; dash: "solid" | "dashed" | "dotted" };
 export type ShapePart = Box & { kind: "box"; fill: string | null; colour: string | null; thick: number; round: number; oval?: boolean };
@@ -283,7 +283,7 @@ export function readDesign(data: unknown): Design | undefined {
     if (part.kind === "text") {
       return [{ ...box, kind: "text", text: words(part.text, 4000), font: oneOf(part.font, fonts, "plain"), size: number(part.size, 2, 400, 12), weight: number(part.weight, 100, 1000, 400), colour: ink(part.colour, "#1e1808"), align: oneOf<Align>(part.align, ["left", "center", "right"], "left"), stand: oneOf(part.stand, ["top", "middle", "bottom"] as const, "top"), wrap: part.wrap === true }];
     }
-    if (part.kind === "code") return [{ ...box, kind: "code", code: oneOf<CodeKind>(part.code, ["code128", "ean13", "qr"], "code128"), text: words(part.text, 4000), colour: ink(part.colour, "#1e1808"), readable: part.readable !== false, level: oneOf(part.level, levels, "M") }];
+    if (part.kind === "code") return [{ ...box, kind: "code", code: oneOf<CodeKind>(part.code, codeKinds, "code128"), text: words(part.text, 4000), colour: ink(part.colour, "#1e1808"), readable: part.readable !== false, level: oneOf(part.level, levels, "M"), ...(part.optional === true ? { optional: true } : {}) }];
     if (part.kind === "picture") return [{ ...box, kind: "picture", picture: words(part.picture, 80), fit: oneOf(part.fit, ["contain", "cover"] as const, "contain"), ...(part.from ? { from: words(part.from, 120) } : {}) }];
     if (part.kind === "line") return [{ ...box, kind: "line", colour: ink(part.colour, "#1e1808"), dash: oneOf(part.dash, ["solid", "dashed", "dotted"] as const, "solid") }];
     if (part.kind === "box") return [{ ...box, kind: "box", fill: part.fill === null ? null : ink(part.fill, "#ffffff"), colour: part.colour === null ? null : ink(part.colour, "#1e1808"), thick: number(part.thick, 0, 50, 0.3), round: number(part.round, 0, 600, 0), oval: part.oval === true }];

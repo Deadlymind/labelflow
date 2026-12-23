@@ -1,15 +1,17 @@
 // The document of the editor: a table, a design, a sheet and how to fill it.
 import { t } from "@/i18n";
-import { type Design, readDesign, resize } from "@/label/design";
+import { bind, type Design, newId, readDesign, resize } from "@/label/design";
 import { type Ready, prepare } from "@/label/draw";
-import type { Numbering } from "@/label/fields";
-import { freePlaces, type Job, jobsFor, sheetsFor } from "@/label/place";
+import { columnAt, type Numbering } from "@/label/fields";
+import { freePlaces, jobsFor, type Run, sheetsFor } from "@/label/place";
 import { sampleTable } from "@/label/sample";
 import { placesOn, problemsOf, type Stock, stockOf } from "@/label/stock";
 import { arrange, most, type Order, type Row, type Table, uniqueNames } from "@/label/table";
 import { isTemplate, stockFor, template, templateFor, type TemplateId, titleFrom } from "@/label/templates";
 
 export type Project = {
+  /** Tells one piece of work from another. Empty in work that is older than this mark. */
+  work: string;
   /** The name of the PDF. Empty takes the name of the table. */
   name: string;
   /** Null is the sample, which follows the language of the page until somebody changes it. */
@@ -45,6 +47,7 @@ export const sizeKey = "labelflow.size";
 
 export function newProject(design: TemplateId = "product", paper: Paper = "a4"): Project {
   return {
+    work: newId(),
     name: "",
     table: null,
     design,
@@ -63,16 +66,13 @@ export function newProject(design: TemplateId = "product", paper: Paper = "a4"):
 }
 
 /** Everything that follows from a project and is needed to show and print it. */
-export type Plan = {
+export type Plan = Run & {
   table: Table;
   design: Design;
   ready: Ready;
   order: Order;
   /** Rows as listed: filtered and sorted, including those that are switched off. */
   shown: readonly Row[];
-  jobs: readonly Job[];
-  /** Labels beyond what one file can take. */
-  left: number;
   free: readonly number[];
   sheets: number;
   title: string;
@@ -98,16 +98,32 @@ export function startWith(project: Project, id: TemplateId): Project {
   return { ...project, design: templateFor(id, stock, project.table), stock, used };
 }
 
-/** Another sheet under the same design. */
-export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), cutLines: stock.plain ? placesOn(stock) > 1 : false });
+/** A sheet with every place used up is gone. The labels start on a new one. */
+export const stillFree = (used: readonly number[], stock: Stock): readonly number[] => (used.length < placesOn(stock) ? used : []);
 
-type Listing = Pick<Plan, "order" | "shown" | "jobs" | "left">;
+/** Another sheet under the same design. */
+export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: stillFree(project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), stock), cutLines: stock.plain ? placesOn(stock) > 1 : false });
+
+/**
+ * Another table under the same design. The design looks for its columns there, and what goes by a column stays
+ * where the new table has it too. `moved` names the columns that were only guessed.
+ */
+export function withTable(project: Project, table: Table): { project: Project; moved: { from: string; to: string }[] } {
+  const same = (name: string | null) => table.columns[columnAt(table.columns, name)] ?? null;
+  const [copiesFrom, sort] = [same(project.copiesFrom), same(project.sort)];
+  const next = { ...project, work: newId(), name: "", table, copiesFrom, sort, reverse: sort !== null && project.reverse, query: "" };
+  if (typeof project.design === "string") return { project: { ...next, design: templateFor(project.design, project.stock, table) }, moved: [] };
+  const { design, moved } = bind(designOf(project), table.columns, table.rows.slice(0, 60).map((row) => row.cells));
+  return { project: { ...next, design }, moved };
+}
+
+type Listing = Run & Pick<Plan, "order" | "shown">;
 /** Which rows are printed, how often and in which order. */
 export function listingOf(project: Pick<Project, "query" | "sort" | "reverse" | "unique" | "copies" | "copiesFrom">, table: Table, language: string): Listing {
   const order = orderOf(project, table.columns);
   const shown = arrange(table.rows, order, language);
   const from = project.copiesFrom === null ? -1 : table.columns.indexOf(project.copiesFrom);
-  return { order, shown, ...jobsFor(shown, project.copies, from < 0 ? null : from) };
+  return { order, shown, ...jobsFor(shown, project.copies, from < 0 ? null : from, table.rows) };
 }
 
 export function planOf(project: Project, table: Table, design: Design, listing: Listing): Plan {
@@ -168,13 +184,15 @@ export function readProject(data: unknown): Project | undefined {
   const design = table && typeof drawn === "string" ? templateFor(drawn, stock, table) : drawn;
   const plain = newProject();
   const numbering = record(data.numbering) ? data.numbering : {};
+  const used = Array.isArray(data.used) ? [...new Set(data.used.filter((place): place is number => Number.isInteger(place) && place >= 0 && place < placesOn(stock)))] : [];
   return {
+    work: text(data.work, 40),
     name: text(data.name, 120),
     table: table ?? (typeof design === "string" ? null : sampleTable()),
     design,
     stock,
     chosen: data.chosen !== false,
-    used: Array.isArray(data.used) ? [...new Set(data.used.filter((place): place is number => Number.isInteger(place) && place >= 0 && place < placesOn(stock)))] : [],
+    used: stillFree(used, stock),
     copies: whole(data.copies, 1, 1000, 1),
     copiesFrom: typeof data.copiesFrom === "string" ? data.copiesFrom : null,
     numbering: { start: whole(numbering.start, -1e9, 1e9, plain.numbering.start), step: whole(numbering.step, -1e6, 1e6, 1), digits: whole(numbering.digits, 1, 12, 1) },
@@ -184,4 +202,13 @@ export function readProject(data: unknown): Project | undefined {
     reverse: data.reverse === true,
     unique: data.unique === true,
   };
+}
+
+export type Work = { name: string; rows: number };
+/** What a stored piece of work is called, and how large it is. */
+export function workOf(data: unknown): Work | undefined {
+  const project = readProject(data);
+  if (!project) return undefined;
+  const table = tableOf(project);
+  return { name: project.name.trim() || table.name, rows: table.rows.length };
 }

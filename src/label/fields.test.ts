@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compile, fieldsOf, missingFields, numberAt, renameField } from "./fields";
+import { columnAt, compile, fieldsOf, missingFields, numberAt, renameField } from "./fields";
 
 const columns = ["Name", "Street", "Second line", "City"];
 
@@ -17,6 +17,10 @@ describe("texts with columns", () => {
   it("leaves unknown names and lonely braces alone", () => {
     expect(compile("{Colour} {Name} {", columns)(["Rae"], "1")).toBe("{Colour} Rae {");
     expect(missingFields("{Colour} {name} {#}", columns)).toEqual(["Colour"]);
+  });
+
+  it("finds a column by its name, whatever its case", () => {
+    expect([columnAt(columns, "street"), columnAt(columns, " City "), columnAt(columns, "Colour"), columnAt(columns, null), columnAt(columns, undefined)]).toEqual([1, 3, -1, -1, -1]);
   });
 
   it("never fills in twice", () => {

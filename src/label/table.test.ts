@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LabelError } from "./problem";
-import { addRow, arrange, decode, delimiterOf, fileOrder, hasHeader, parseText, pasteCells, removeColumn, renameColumn, setCell, switchRows, tableFrom, toCsv, uniqueNames } from "./table";
+import { addRow, arrange, decode, delimiterOf, fileOrder, hasHeader, parseText, pasteCells, removeColumn, renameColumn, setCell, switchRows, tableFrom, tooLong, toCsv, uniqueNames } from "./table";
 
 const unnamed = (number: number) => `Column ${number}`;
 const table = (raw: string[][]) => tableFrom(raw, { name: "people.csv", unnamed });
@@ -42,6 +42,22 @@ describe("reading text", () => {
     ]);
   });
 
+  it("takes a quote that never closes for a sign, such as inches", () => {
+    const wanted = [["Item", "Size"], ["Pipe", '"2 in'], ["Tube", "3 in"], ["Rod", "5 in"], ["Cap", "1 in"]];
+    expect(parseText('Item,Size\nPipe,"2 in\nTube,3 in\nRod,5 in\nCap,1 in')).toEqual(wanted);
+    // Two of them, and a cell in proper quotes after one.
+    expect(parseText('Pipe,"2 in\nTube,"3 in\nRod,5')).toEqual([["Pipe", '"2 in'], ["Tube", '"3 in'], ["Rod", "5"]]);
+    expect(parseText('Pipe,"2 in\nTube,"3, in"\nRod,5')).toEqual([["Pipe", '"2 in'], ["Tube", "3, in"], ["Rod", "5"]]);
+    expect(delimiterOf('Item;"2 in;1,5\nTube;3 in;2,5')).toBe(";");
+  });
+
+  it("reads quotes after a blank, and quotes that nobody doubled", () => {
+    expect(parseText('Ann, "Leeds, UK"\nBob, York')).toEqual([["Ann", "Leeds, UK"], ["Bob", " York"]]);
+    expect(parseText('"Say "hi" now",x\n"a\nb" ,y')).toEqual([['Say "hi" now', "x"], ["a\nb", "y"]]);
+    expect(parseText('5, "x" y')).toEqual([["5", ' "x" y']]);
+    expect(parseText('a,""')).toEqual([["a", ""]]);
+  });
+
   it("reads old encodings when a file is not UTF-8", () => {
     expect(decode(Uint8Array.from([0x47, 0x72, 0xfc, 0xdf, 0x65]), "de")).toEqual({ text: "Grüße", guessed: "windows-1252" });
     expect(decode(Uint8Array.from([0xff, 0xfe, 0x41, 0x00]), "de")).toEqual({ text: "A" });
@@ -58,6 +74,14 @@ describe("shaping a table", () => {
 
   it("keeps braces out of column names", () => {
     expect(uniqueNames(["a {b}", "a b"], unnamed)).toEqual(["a b", "a b 2"]);
+  });
+
+  it("lets a name of the file keep its column, whatever the doubles are called", () => {
+    expect(uniqueNames(["Name", "Name", "Name 2"], unnamed)).toEqual(["Name", "Name 3", "Name 2"]);
+    expect(uniqueNames(["", "Column 1"], unnamed)).toEqual(["Column 1 2", "Column 1"]);
+    // Names that are unique already, such as stored ones, never change.
+    const stored = ["Name", "Name 2", "Name 2 2", "name 3"];
+    expect(uniqueNames(stored, unnamed)).toEqual(stored);
   });
 
   it("leaves the sign of the running number to the running number", () => {
@@ -90,6 +114,11 @@ describe("shaping a table", () => {
     expect(() => table([])).toThrow(LabelError);
     expect(() => table([["Name"]])).toThrow("no rows yet");
     expect(() => table([["Name"], ...Array.from({ length: 5001 }, () => ["x"])])).toThrow("up to");
+    try {
+      tableFrom([["Name"], ...Array.from({ length: 5001 }, () => ["x"])], { name: "", unnamed, beyond: 95_000 });
+    } catch (error) {
+      expect((error as LabelError).problem.values).toEqual({ count: 100_001, most: 5000 });
+    }
   });
 });
 
@@ -101,6 +130,46 @@ describe("working with rows", () => {
     expect(arrange(parcels.rows, { ...fileOrder, sort: 0 }).map((row) => row.cells[0])).toEqual(["9", "10", "100"]);
     expect(arrange(parcels.rows, { ...fileOrder, sort: 0, reverse: true }).map((row) => row.cells[0])).toEqual(["100", "10", "9"]);
     expect(people.rows.map((row) => row.id)).toEqual([1, 2, 3]);
+  });
+
+  it("prints the twin of a row that is switched off", () => {
+    const { rows } = switchRows(people, new Set([1]), true);
+    expect(arrange(rows, { ...fileOrder, unique: true }).filter((row) => !row.off).map((row) => row.id)).toEqual([2, 3]);
+  });
+
+  const sorted = (cells: string[], { reverse = false, language = "en" } = {}) => arrange(cells.map((cell, index) => ({ id: index + 1, cells: [cell] })), { ...fileOrder, sort: 0, reverse }, language).map((row) => row.cells[0]);
+  it("sorts numbers by their value, however they are written", () => {
+    expect(sorted(["10.5", "10.25", "9"])).toEqual(["9", "10.25", "10.5"]);
+    expect(sorted(["1,5", "1,25"])).toEqual(["1,25", "1,5"]);
+    expect(sorted(["-5", "3", "-10", "−7"])).toEqual(["-10", "−7", "-5", "3"]);
+    expect(sorted(["€ 1,200", "€ 9.50", "€ 20"])).toEqual(["€ 9.50", "€ 20", "€ 1,200"]);
+    expect(sorted(["1.200 kg", "900 kg"])).toEqual(["900 kg", "1.200 kg"]);
+    // Two numbers that a computer cannot tell apart as numbers.
+    expect(sorted(["12345678901234567891", "12345678901234567890"])).toEqual(["12345678901234567890", "12345678901234567891"]);
+  });
+
+  it("puts empty cells last, whichever way round", () => {
+    expect(sorted(["", "B", " ", "A"])).toEqual(["A", "B", "", " "]);
+    expect(sorted(["", "B", "A"], { reverse: true })).toEqual(["B", "A", ""]);
+    expect(sorted(["n/a", "10.5", "", "9"])).toEqual(["9", "10.5", "n/a", ""]);
+  });
+
+  it("sorts dates by their day", () => {
+    expect(sorted(["01.02.2026", "31.12.2025"])).toEqual(["31.12.2025", "01.02.2026"]);
+    expect(sorted(["02/01/2026", "12/31/2025"])).toEqual(["12/31/2025", "02/01/2026"]);
+    expect(sorted(["1/2/26 2:30 pm", "1/2/26 9:15 am"])).toEqual(["1/2/26 9:15 am", "1/2/26 2:30 pm"]);
+    // Nothing shows which is the day, so the language of the page decides.
+    expect(sorted(["1/2/2026", "3/1/2026"], { language: "de" })).toEqual(["3/1/2026", "1/2/2026"]);
+    expect(sorted(["3/1/2026", "1/2/2026"], { language: "en" })).toEqual(["1/2/2026", "3/1/2026"]);
+  });
+
+  it("keeps names with numbers in them in the order of the alphabet", () => {
+    expect(sorted(["Box 10", "Crate 2", "Box 9", "Apple 1"])).toEqual(["Apple 1", "Box 9", "Box 10", "Crate 2"]);
+    expect(sorted(["A-12", "A-5"])).toEqual(["A-5", "A-12"]);
+  });
+
+  it("counts the cells that are too long to be kept whole", () => {
+    expect(tooLong([["a".repeat(4000), "b".repeat(4001)], ["c"]])).toBe(1);
   });
 
   it("edits, adds and switches rows off", () => {

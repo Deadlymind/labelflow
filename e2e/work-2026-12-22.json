@@ -1,0 +1,537 @@
+{
+ "editor": {
+  "version": 2,
+  "at": 0,
+  "value": {
+   "name": "Cellar shelves",
+   "table": {
+    "name": "Cellar.csv",
+    "columns": [
+     "Name",
+     "Jam",
+     "Award",
+     "Weight",
+     "Code"
+    ],
+    "rows": [
+     {
+      "id": 1,
+      "cells": [
+       "Ida Holm",
+       "Plum",
+       "Best in show",
+       "250 g",
+       "2000000000015"
+      ]
+     },
+     {
+      "id": 2,
+      "cells": [
+       "Ole Berg",
+       "Fig",
+       "",
+       "2",
+       "2000000000022"
+      ]
+     }
+    ]
+   },
+   "design": {
+    "name": "Product label",
+    "w": 63.5,
+    "h": 38.1,
+    "parts": [
+     {
+      "id": "event",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 3.086468966971399,
+      "w": 38.4460141271443,
+      "h": 2.9475277497477297,
+      "text": "The little jam fair",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "number",
+      "kind": "text",
+      "x": 42.29061553985873,
+      "y": 3.086468966971399,
+      "w": 18.005549949545916,
+      "h": 2.9475277497477297,
+      "text": "No. {#}",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "right",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "rule",
+      "kind": "line",
+      "x": 3.2038345105953585,
+      "y": 6.628836070476505,
+      "w": 57.09233097880929,
+      "h": 0.8,
+      "colour": "#1e1808",
+      "dash": "solid"
+     },
+     {
+      "id": "name",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 8.733743047771092,
+      "w": 57.09233097880929,
+      "h": 8.906659939455098,
+      "text": "{Name}",
+      "font": "narrow",
+      "size": 38.5,
+      "weight": 900,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "jam",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 21.146963653693476,
+      "w": 57.09233097880929,
+      "h": 2.8193743693239157,
+      "text": "Jam of {Jam}",
+      "font": "plain",
+      "size": 10,
+      "weight": 500,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "code",
+      "kind": "code",
+      "x": 3.2038345105953585,
+      "y": 26.403962872677123,
+      "w": 33.31987891019173,
+      "h": 9.098890010090818,
+      "code": "ean13",
+      "text": "{Code}",
+      "colour": "#1e1808",
+      "readable": true,
+      "level": "M"
+     },
+     {
+      "id": "patch",
+      "kind": "box",
+      "x": 40.752774974772954,
+      "y": 26.403962872677123,
+      "w": 19.54339051463169,
+      "h": 8.84258324924319,
+      "fill": "#c5321c",
+      "colour": null,
+      "thick": 0.1922300706357215,
+      "round": 0
+     },
+     {
+      "id": "weight",
+      "kind": "text",
+      "x": 42.0343087790111,
+      "y": 26.403962872677123,
+      "w": 16.9803229061554,
+      "h": 8.84258324924319,
+      "text": "{Weight}",
+      "font": "narrow",
+      "size": 19,
+      "weight": 900,
+      "colour": "#ffffff",
+      "align": "center",
+      "stand": "middle",
+      "wrap": false
+     }
+    ]
+   },
+   "stock": {
+    "id": "a4-21",
+    "kind": "sheet",
+    "page": {
+     "w": 210,
+     "h": 297
+    },
+    "cols": 3,
+    "rows": 7,
+    "w": 63.5,
+    "h": 38.1,
+    "round": 1.5,
+    "left": 7.25,
+    "top": 15.150000000000006,
+    "across": 66,
+    "down": 38.1,
+    "codes": "L7160"
+   },
+   "chosen": true,
+   "used": [
+    0,
+    1
+   ],
+   "copies": 2,
+   "copiesFrom": null,
+   "numbering": {
+    "start": 1,
+    "step": 1,
+    "digits": 1
+   },
+   "cutLines": false,
+   "query": "",
+   "sort": "Name",
+   "reverse": false,
+   "unique": false
+  }
+ },
+ "labelflow.earlier": {
+  "project": {
+   "name": "Attic boxes",
+   "table": {
+    "name": "Cellar.csv",
+    "columns": [
+     "Name",
+     "Jam",
+     "Award",
+     "Weight",
+     "Code"
+    ],
+    "rows": [
+     {
+      "id": 1,
+      "cells": [
+       "Rae Quill",
+       "Pear",
+       "",
+       "1 kg",
+       "2000000000039"
+      ]
+     }
+    ]
+   },
+   "design": {
+    "name": "Product label",
+    "w": 63.5,
+    "h": 38.1,
+    "parts": [
+     {
+      "id": "event",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 3.086468966971399,
+      "w": 38.4460141271443,
+      "h": 2.9475277497477297,
+      "text": "The little jam fair",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "number",
+      "kind": "text",
+      "x": 42.29061553985873,
+      "y": 3.086468966971399,
+      "w": 18.005549949545916,
+      "h": 2.9475277497477297,
+      "text": "No. {#}",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "right",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "rule",
+      "kind": "line",
+      "x": 3.2038345105953585,
+      "y": 6.628836070476505,
+      "w": 57.09233097880929,
+      "h": 0.8,
+      "colour": "#1e1808",
+      "dash": "solid"
+     },
+     {
+      "id": "name",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 8.733743047771092,
+      "w": 57.09233097880929,
+      "h": 8.906659939455098,
+      "text": "{Name}",
+      "font": "narrow",
+      "size": 38.5,
+      "weight": 900,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "jam",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 21.146963653693476,
+      "w": 57.09233097880929,
+      "h": 2.8193743693239157,
+      "text": "Jam of {Jam}",
+      "font": "plain",
+      "size": 10,
+      "weight": 500,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "code",
+      "kind": "code",
+      "x": 3.2038345105953585,
+      "y": 26.403962872677123,
+      "w": 33.31987891019173,
+      "h": 9.098890010090818,
+      "code": "ean13",
+      "text": "{Code}",
+      "colour": "#1e1808",
+      "readable": true,
+      "level": "M"
+     },
+     {
+      "id": "patch",
+      "kind": "box",
+      "x": 40.752774974772954,
+      "y": 26.403962872677123,
+      "w": 19.54339051463169,
+      "h": 8.84258324924319,
+      "fill": "#c5321c",
+      "colour": null,
+      "thick": 0.1922300706357215,
+      "round": 0
+     },
+     {
+      "id": "weight",
+      "kind": "text",
+      "x": 42.0343087790111,
+      "y": 26.403962872677123,
+      "w": 16.9803229061554,
+      "h": 8.84258324924319,
+      "text": "{Weight}",
+      "font": "narrow",
+      "size": 19,
+      "weight": 900,
+      "colour": "#ffffff",
+      "align": "center",
+      "stand": "middle",
+      "wrap": false
+     }
+    ]
+   },
+   "stock": {
+    "id": "a4-21",
+    "kind": "sheet",
+    "page": {
+     "w": 210,
+     "h": 297
+    },
+    "cols": 3,
+    "rows": 7,
+    "w": 63.5,
+    "h": 38.1,
+    "round": 1.5,
+    "left": 7.25,
+    "top": 15.150000000000006,
+    "across": 66,
+    "down": 38.1,
+    "codes": "L7160"
+   },
+   "chosen": true,
+   "used": [],
+   "copies": 2,
+   "copiesFrom": null,
+   "numbering": {
+    "start": 1,
+    "step": 1,
+    "digits": 1
+   },
+   "cutLines": false,
+   "query": "",
+   "sort": null,
+   "reverse": false,
+   "unique": false
+  },
+  "pictures": []
+ },
+ "labelflow.designs": [
+  {
+   "id": "d1",
+   "name": "Fair badges",
+   "design": {
+    "name": "Fair badges",
+    "w": 63.5,
+    "h": 38.1,
+    "parts": [
+     {
+      "id": "event",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 3.086468966971399,
+      "w": 38.4460141271443,
+      "h": 2.9475277497477297,
+      "text": "The little jam fair",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "number",
+      "kind": "text",
+      "x": 42.29061553985873,
+      "y": 3.086468966971399,
+      "w": 18.005549949545916,
+      "h": 2.9475277497477297,
+      "text": "No. {#}",
+      "font": "plain",
+      "size": 7,
+      "weight": 700,
+      "colour": "#1e1808",
+      "align": "right",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "rule",
+      "kind": "line",
+      "x": 3.2038345105953585,
+      "y": 6.628836070476505,
+      "w": 57.09233097880929,
+      "h": 0.8,
+      "colour": "#1e1808",
+      "dash": "solid"
+     },
+     {
+      "id": "name",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 8.733743047771092,
+      "w": 57.09233097880929,
+      "h": 8.906659939455098,
+      "text": "{Name}",
+      "font": "narrow",
+      "size": 38.5,
+      "weight": 900,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "jam",
+      "kind": "text",
+      "x": 3.2038345105953585,
+      "y": 21.146963653693476,
+      "w": 57.09233097880929,
+      "h": 2.8193743693239157,
+      "text": "{Jam}",
+      "font": "plain",
+      "size": 10,
+      "weight": 500,
+      "colour": "#1e1808",
+      "align": "left",
+      "stand": "top",
+      "wrap": false
+     },
+     {
+      "id": "code",
+      "kind": "code",
+      "x": 3.2038345105953585,
+      "y": 26.403962872677123,
+      "w": 33.31987891019173,
+      "h": 9.098890010090818,
+      "code": "ean13",
+      "text": "{Code}",
+      "colour": "#1e1808",
+      "readable": true,
+      "level": "M"
+     },
+     {
+      "id": "patch",
+      "kind": "box",
+      "x": 40.752774974772954,
+      "y": 26.403962872677123,
+      "w": 19.54339051463169,
+      "h": 8.84258324924319,
+      "fill": "#c5321c",
+      "colour": null,
+      "thick": 0.1922300706357215,
+      "round": 0
+     },
+     {
+      "id": "weight",
+      "kind": "text",
+      "x": 42.0343087790111,
+      "y": 26.403962872677123,
+      "w": 16.9803229061554,
+      "h": 8.84258324924319,
+      "text": "{Weight}",
+      "font": "narrow",
+      "size": 19,
+      "weight": 900,
+      "colour": "#ffffff",
+      "align": "center",
+      "stand": "middle",
+      "wrap": false
+     }
+    ]
+   },
+   "pictures": []
+  }
+ ],
+ "labelflow.stocks": [
+  {
+   "id": "own-1",
+   "name": "Shelf strips",
+   "kind": "sheet",
+   "page": {
+    "w": 210,
+    "h": 297
+   },
+   "cols": 2,
+   "rows": 5,
+   "w": 90,
+   "h": 50,
+   "round": 2,
+   "left": 10,
+   "top": 10,
+   "across": 95,
+   "down": 55
+  }
+ ],
+ "labelflow.printers": {
+  "210x297": {
+   "left": 21.5,
+   "top": 20,
+   "across": 100,
+   "down": 100
+  }
+ }
+}

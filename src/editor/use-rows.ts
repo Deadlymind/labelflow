@@ -2,7 +2,7 @@
 // What the table can be asked to do. The functions stay the same ones, so that typing does not draw every row again.
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
-import { addColumn, addRow, most, parseText, pasteCells, removeRows, setCell, switchRows } from "@/label/table";
+import { addColumn, addRow, most, parseText, pasteCells, removeRows, setCell, switchRows, tooLong, widthOf } from "@/label/table";
 import { type Popup, useStable } from "./bench";
 import type { Load } from "./carry";
 import type { Focus, Typing } from "./grid";
@@ -10,13 +10,14 @@ import type { Plan, Project } from "./project";
 import type { FrontLabel } from "./use-front";
 import type { Parts } from "./use-parts";
 import type { Actions } from "./use-project";
-import { unnamed } from "./use-source";
+import { cutShort, unnamed } from "./use-source";
 
 type Wish = { plan: Plan; project: Project; act: Actions; undo: () => void; front: FrontLabel; parts: Parts; pull: (load: Load) => (event: React.PointerEvent<HTMLElement>) => void; open: (popup: Popup) => void };
 
 export function useRows({ plan: { table, shown }, project, act, undo, front, parts, pull, open }: Wish) {
   const back = { label: t("Undo"), onClick: undo };
   const limit = () => t("Up to {count} rows at a time.", { count: most.rows });
+  const tooWide = (count: number) => t("This table has {count} columns. LabelFlow takes up to {most}.", { count, most: most.columns });
   return useStable({
     onTyping: front.setTyping,
     onFocus: ({ row, column }: Focus) => front.go(row, column),
@@ -31,7 +32,10 @@ export function useRows({ plan: { table, shown }, project, act, undo, front, par
       const taken = Math.min(block.length, room);
       front.setTyping(null);
       act.table((now) => pasteCells(now, row, column, block, shown, unnamed));
-      toast.success(plural(taken, "Pasted {count} row", "Pasted {count} rows"), { id: "paste", description: taken < block.length ? limit() : undefined, action: back });
+      const width = Math.max(table.columns.length, column + widthOf(block));
+      const cut = tooLong(block);
+      const notes = [...(taken < block.length ? [limit()] : []), ...(width > most.columns ? [tooWide(width)] : []), ...(cut ? [cutShort(cut)] : [])];
+      toast.success(plural(taken, "Pasted {count} row", "Pasted {count} rows"), { id: "paste", description: notes.join(" ") || undefined, action: back });
     },
     onSwitch: (row: number, off: boolean) => act.table((now) => switchRows(now, new Set([row]), off)),
     onAddRow: (after?: number) => {
@@ -57,7 +61,7 @@ export function useRows({ plan: { table, shown }, project, act, undo, front, par
     },
     onAddColumn: () => {
       if (table.columns.length >= most.columns) {
-        toast.info(t("This table has {count} columns. LabelFlow takes up to {most}.", { count: table.columns.length, most: most.columns }), { id: "row" });
+        toast.info(tooWide(table.columns.length), { id: "row" });
         return;
       }
       act.table((now) => addColumn(now, unnamed(now.columns.length + 1)));

@@ -149,7 +149,9 @@ test.describe("the designer", () => {
     // Files that carry the names of a column become a picture that changes.
     await files(page).setInputFiles(["Leila Santos", "Rae Chen", "Tom Lee"].map((name) => png(60, 60, undefined, `${name}.png`)));
     await expect(page.getByText("3 of 12 rows have their picture.")).toBeVisible();
-    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.getByRole("dialog", { name: "Before you print" })).toContainText("On 9 labels, a picture is missing.");
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download anyway" }).click());
     expect(readPdf(bytes).pictures).toBe(3);
   });
 
@@ -197,14 +199,17 @@ test.describe("codes", () => {
     await verdict.click();
     await shoot(page, "app-editor-findings");
     await page.getByRole("button", { name: /Rae Chen/ }).click();
-    await expect(page.getByText("The last digit does not match: it should be 9.").first()).toBeVisible();
+    // Any of the digits can be the slip, so nobody is told that the last one is.
+    await expect(page.getByText("One of these digits is wrong. If the others are right, the last one is 9.").first()).toBeVisible();
     await page.waitForTimeout(350);
     await shoot(page, "app-editor-code-wrong");
     // The red button does not print rubbish without asking.
     await page.getByRole("button", { name: "Download PDF" }).click();
-    await expect(page.getByRole("dialog", { name: "Some codes cannot be printed" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Before you print" })).toContainText("1 label would come out with a crossed-out box instead of its code.");
+    await shoot(page, "app-before-print");
     await page.getByRole("button", { name: "Show the first one" }).click();
-    await page.getByRole("button", { name: "Correct 1 number in the table" }).click();
+    await expect(page.getByRole("textbox", { name: "Number of the label" })).toHaveValue("3");
+    await page.getByRole("button", { name: "Change the last digit of 1 number" }).click();
     await expect(cell(page, "Code", 3)).toHaveValue("2000000000039");
     await expect(page.getByText("All 12 labels are ready")).toBeVisible();
   });
@@ -217,11 +222,16 @@ test.describe("codes", () => {
     await side(page).getByRole("button", { name: "{UPC}" }).click();
     await expect(side(page).getByText("Scans as 036000291452")).toBeVisible();
     await expect(side(page).getByRole("radio", { name: "EAN/UPC" })).toBeChecked();
-    await side(page).getByRole("button", { name: "Correct 2 numbers in the table" }).click();
-    await expect(cell(page, "UPC", 4)).toHaveValue("012345678905");
+    // The zero in front can only be a zero. The wrong digit can be any of the twelve, so that is a question of its own.
+    await side(page).getByRole("button", { name: "Complete 1 number in the table" }).click();
     await expect(cell(page, "UPC", 5)).toHaveValue("036000291452");
+    await expect(cell(page, "UPC", 4)).toHaveValue("012345678906");
+    await side(page).getByRole("button", { name: "Change the last digit of 1 number" }).click();
+    await expect(cell(page, "UPC", 4)).toHaveValue("012345678905");
     await expect(page.getByText("All 5 labels are ready")).toBeVisible();
     await shoot(page, "app-editor-upc");
+    await bar(page, "Undo").click();
+    await expect(cell(page, "UPC", 4)).toHaveValue("012345678906");
     await bar(page, "Undo").click();
     await expect(cell(page, "UPC", 5)).toHaveValue("36000291452");
   });
@@ -356,7 +366,9 @@ test.describe("sheets", () => {
       return data.reduce((sum, value) => sum + value, 0);
     });
     expect(ink).toBe(0);
-    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.getByRole("dialog", { name: "Before you print" })).toContainText("On 1 label, a text does not fit or cannot be seen.");
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download anyway" }).click());
     const { text, contents } = readPdf(bytes);
     expect(contents[0]).toContain("q 0 0 101.6 50.8 re W n");
     // Firefox draws nothing that is wider than this.

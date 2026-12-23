@@ -1,15 +1,26 @@
 // Reads the bytes of a table file into plain cells. Runs in a worker.
 import { LabelError, type Problem } from "./problem";
-import { decode, most, parseText } from "./table";
+import { decode, parseText } from "./table";
 
-export type Worksheet = { name: string; cells: string[][] };
-export type Workbook = { sheets: Worksheet[]; guessed?: string };
+export type Worksheet = {
+  name: string;
+  cells: string[][];
+  /** Rows that were not read any more. Only giant files have them. */
+  beyond?: number;
+  /** Rows and columns with something in them that the spreadsheet does not show. */
+  hidden?: { rows: number; columns: number };
+  /** Cells that hold an error such as #N/A in place of a value. */
+  errors?: number;
+};
+export type Workbook = { sheets: Worksheet[]; /** Worksheets that the spreadsheet does not show. */ hidden?: number; guessed?: string };
 export type Request = { bytes: ArrayBuffer; name: string; language: string };
 export type Answer = { ok: Workbook } | { problem: Problem };
 
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 const isOldExcel = (bytes: Uint8Array) => bytes[0] === 0xd0 && bytes[1] === 0xcf;
 const isMarkup = (text: string) => /^\s*<(\?xml|!doctype|html|head|meta|style|table)\b/i.test(text);
+/** Far more rows than fit into a table here, so that the rest behind a filter is found and the message knows how many there are. */
+const mostRead = 100_000;
 const holdsTable = (text: string) => /<table[\s>]|<(\w+:)?workbook[\s>]/i.test(text);
 
 export async function readWorkbook({ bytes: buffer, name, language }: Request): Promise<Workbook> {
@@ -34,7 +45,7 @@ export async function readWorkbook({ bytes: buffer, name, language }: Request): 
   const xlsx = await import("xlsx");
   let book: import("xlsx").WorkBook;
   try {
-    const options = { cellNF: true, cellStyles: true, sheetRows: most.rows + 60 };
+    const options = { cellNF: true, cellStyles: true, dense: true, sheetRows: mostRead };
     // The cells of a web page are taken as they are written, or 0012 would become 12.
     book = page === undefined ? xlsx.read(bytes, { ...options, type: "array" }) : xlsx.read(page, { ...options, type: "string", raw: true });
   } catch (error) {
@@ -47,22 +58,40 @@ export async function readWorkbook({ bytes: buffer, name, language }: Request): 
   if (!visible.length) throw new LabelError("No worksheets are visible.");
   const sheets = visible.map((title): Worksheet => {
     const sheet = book.Sheets[title];
-    const range = sheet["!ref"] ? xlsx.utils.decode_range(sheet["!ref"]) : undefined;
-    if (!range) return { name: title, cells: [] };
+    const range = (ref: string | undefined) => (ref ? xlsx.utils.decode_range(ref) : undefined);
+    const [read, full] = [range(sheet["!ref"]), range(sheet["!fullref"])];
     const cells: string[][] = [];
-    for (let row = range.s.r; row <= range.e.r; row += 1) {
-      if (sheet["!rows"]?.[row]?.hidden) continue;
+    const [hiddenRows, hiddenColumns] = [new Set<number>(), new Set<number>()];
+    let errors = 0;
+    (sheet["!data"] ?? []).forEach((row, at) => {
       const line: string[] = [];
-      for (let column = range.s.c; column <= Math.min(range.e.c, range.s.c + most.columns + 20); column += 1) {
-        if (sheet["!cols"]?.[column]?.hidden) continue;
-        const cell: import("xlsx").CellObject | undefined = sheet[xlsx.utils.encode_cell({ r: row, c: column })];
-        line.push(cell ? shown(cell, local, xlsx) : "");
-      }
-      cells.push(line);
-    }
-    return { name: title, cells };
+      row?.forEach((cell, column) => {
+        const text = cell ? shown(cell, local, xlsx) : "";
+        const isError = cell?.t === "e";
+        if (!text && !isError) return;
+        if (sheet["!rows"]?.[at]?.hidden) hiddenRows.add(at);
+        else if (sheet["!cols"]?.[column]?.hidden) hiddenColumns.add(column);
+        else {
+          line[column] = text;
+          if (isError) errors += 1;
+        }
+      });
+      if (line.length) cells.push(line);
+    });
+    // Whatever nobody sees leaves no gap behind.
+    const columns = cells.reduce((width, line) => Math.max(width, line.length), 0);
+    const kept = Array.from({ length: columns }, (_, column) => column).filter((column) => !sheet["!cols"]?.[column]?.hidden && column >= (read?.s.c ?? 0));
+    const beyond = read && full ? full.e.r - read.e.r : 0;
+    return {
+      name: title,
+      cells: cells.map((line) => kept.map((column) => line[column] ?? "")),
+      ...(beyond > 0 ? { beyond } : {}),
+      ...(hiddenRows.size || hiddenColumns.size ? { hidden: { rows: hiddenRows.size, columns: hiddenColumns.size } } : {}),
+      ...(errors ? { errors } : {}),
+    };
   });
-  return { sheets };
+  const hidden = book.SheetNames.length - visible.length;
+  return { sheets, ...(hidden ? { hidden } : {}) };
 }
 
 /** The file stores 1.5 for everybody. A spreadsheet shows it as 1,5 where people write it that way, and so do labels. */
