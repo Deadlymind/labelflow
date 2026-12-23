@@ -1,7 +1,6 @@
-import { Privacy } from "@/site/privacy";
-import { pageMetadata } from "@/site/product";
+import { pageMetadata, Privacy } from "../pages";
 
-export const metadata = pageMetadata("/privacy/", "Privacy", "LabelFlow works inside your browser and uploads nothing. See what is saved on this device, and clear it.");
+export const metadata = pageMetadata("/privacy/", "Privacy");
 export default function Page() {
   return <Privacy />;
 }
