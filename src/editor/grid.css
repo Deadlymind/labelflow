@@ -3,7 +3,8 @@
   min-height: 0;
   overflow: auto;
   /* What gets the focus must not end up under the names or the numbers. */
-  scroll-padding: calc(var(--row) + 4px) 20px 20px 100px;
+  scroll-padding-block: calc(var(--row) + 4px) 20px;
+  scroll-padding-inline: 100px 20px;
   background: var(--panel);
   scrollbar-width: thin;
 }

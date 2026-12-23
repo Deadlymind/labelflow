@@ -767,7 +767,7 @@
 @media (max-width: 350px) {
   .leaf-step,
   .leaf-end button:not(.verdict) {
-    width: 37px;
+    width: 35px;
   }
   .leaf-bar {
     padding-inline: 4px;
