@@ -82,11 +82,11 @@ test("paper that is cut gets marks, and colour goes over the edge", async ({ pag
   await expect(guides).toHaveValue("marks");
   await expect(side(page).getByText("goes 2 mm over it, so no white is left when a cut is not exact.")).toBeVisible();
   const paper = page.locator(".sheet-stage .sheet-page:not(.sheet-beside)");
-  /** On US Letter, the first badge ends 105.95 mm from the left and the next one begins 4 mm later. The band is 17 mm high. */
+  /** On US Letter, a badge ends 105.95 mm from the left and the next one begins 4 mm later. In the second row, the band goes from 75.9 to 91.7 mm. In the first one, a frame marks the label in front. */
   const besideTheBand = async () => {
     const box = await paper.boundingBox();
     if (!box) throw new Error("There is no sheet.");
-    return seen(page, { x: box.x + (box.width * 107) / 215.9, y: box.y + (box.height * 20) / 279.4 });
+    return seen(page, { x: box.x + (box.width * 107) / 215.9, y: box.y + (box.height * 84) / 279.4 });
   };
   await expect.poll(besideTheBand).toEqual([197, 50, 28]);
   await shoot(page, "app-cut-marks");
