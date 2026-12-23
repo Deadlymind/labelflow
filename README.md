@@ -4,6 +4,10 @@
 
 Print personalized labels, badges and certificates in bulk. Import a spreadsheet, place columns into the design and download individual sheets together as a PDF.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/labelflow/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Running locally
 
 Use Node.js 26.15.1 and npm 12. Run `npm ci` and `npm run dev`, then open http://localhost:3000.
