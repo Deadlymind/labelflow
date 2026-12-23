@@ -1,7 +1,7 @@
 // Divides a headline between a few labels.
 const wide = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 /** About how wide a text is in the headline face, in em. */
-export const widthOf = (text: string) => [...text].reduce((sum, sign) => sum + (wide.test(sign) ? 1 : /\p{Lu}/u.test(sign) ? 0.4 : /[\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Arabic}]/u.test(sign) ? 0.44 : 0.33), 0);
+export const widthOf = (text: string) => [...text].reduce((sum, sign) => sum + (wide.test(sign) ? 1 : /\p{Script=Cyrillic}/u.test(sign) ? 0.41 : /\p{Lu}/u.test(sign) ? 0.4 : /[\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Arabic}]/u.test(sign) ? 0.44 : 0.33), 0);
 
 /** The words of a text. Chinese and Japanese have no spaces, so the browser is asked. */
 function wordsOf(text: string, language: string): { words: string[]; joint: string } {

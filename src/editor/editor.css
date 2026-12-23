@@ -730,3 +730,46 @@
     display: none;
   }
 }
+/* Phones, other languages: “Этикетка” and “Étiquette” stay whole, because the red button spares them some of its width. */
+@media (max-width: 420px) {
+  html:not([lang="en"]) .tabs {
+    padding-inline-end: 132px;
+  }
+  html:not([lang="en"]) .tabs button {
+    font-size: 13px;
+  }
+  html:not([lang="en"]) .tabs button span {
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+  html:not([lang="en"]) .press-main {
+    width: 118px;
+    padding-inline: 6px;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  html:not([lang="en"]) .press-main svg {
+    display: none;
+  }
+}
+/* The smallest phones: the check mark beside “1 of 12” keeps its size, and the headings of the panels stay whole. */
+@media (max-width: 350px) {
+  .leaf-step,
+  .leaf-end button {
+    width: 40px;
+  }
+  .verdict {
+    flex: none;
+  }
+  html:not([lang="en"]) .tile > span:last-child {
+    font-size: 14px;
+  }
+  html:not([lang="en"]) .card h3,
+  html:not([lang="en"]) .parts-head h3 {
+    font-size: 25px;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
