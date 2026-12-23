@@ -208,6 +208,12 @@
 .knob.long {
   font-size: calc(var(--round) * 0.23);
 }
+/* The letters of these languages come from the device, and are wider there than the narrow ones of the case. */
+html:is([lang="ur"], [lang="ar"], [lang="hi"], [lang="bn"]) .knob {
+  font-size: calc(var(--round) * 0.25);
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 
 @media (max-width: 760px) {
   .press {
