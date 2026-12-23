@@ -724,6 +724,7 @@
   .verdict-count {
     display: block;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .verdict span {
     position: absolute;
@@ -765,11 +766,25 @@
 /* The smallest phones: the check mark beside “1 of 12” keeps its size, and the headings of the panels stay whole. */
 @media (max-width: 350px) {
   .leaf-step,
-  .leaf-end button {
-    width: 40px;
+  .leaf-end button:not(.verdict) {
+    width: 37px;
+  }
+  .leaf-bar {
+    padding-inline: 4px;
+  }
+  .leaf,
+  .leaf-end {
+    gap: 2px;
+  }
+  .leaf input {
+    font-size: 33px;
   }
   .verdict {
     flex: none;
+  }
+  .verdict-bad {
+    gap: 4px;
+    padding-inline: 6px;
   }
   html:not([lang="en"]) .tile > span:last-child {
     font-size: 14px;
@@ -806,4 +821,9 @@ html:not([lang="en"]) .tile > span:last-child {
 /* The name of a slider may run on above its line, where nothing else stands. */
 html:not([lang="en"]) .slider .field > label {
   white-space: nowrap;
+}
+
+/* The heading of a card stays whole beside its button. */
+html:not([lang="en"]) .inspector .card > header h3 {
+  overflow-wrap: break-word;
 }
