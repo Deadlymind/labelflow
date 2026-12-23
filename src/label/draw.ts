@@ -147,7 +147,6 @@ export function drawLabel(pen: Pen, ready: Ready, values: Values, ruler: Ruler, 
       pen.turned(x, y, turn, () => drawPart(pen, part, ready, values, ruler, leftwards));
     }
   };
-  if (!over) return pen.within(w, h, draw);
-  const { left, top, right, bottom } = over;
-  pen.turned(-left, -top, 0, () => pen.within(w + left + right, h + top + bottom, () => pen.turned(left, top, 0, draw)));
+  if (over) pen.turned(-over.left, -over.top, 0, () => pen.within(w + over.left + over.right, h + over.top + over.bottom, () => pen.turned(over.left, over.top, 0, draw)));
+  else pen.within(w, h, draw);
 }

@@ -4,6 +4,7 @@ import { ThemeProvider, useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { Kit, LoadoutButton } from "@/kit";
 import { pages, product } from "./product";
 import "./shell.css";
@@ -24,13 +25,14 @@ function Header() {
   return (
     <header className="top">
       <a href="/" className="brand" translate="no">
-        <img src="/icon.svg" alt="" width={34} height={34} />
+        <img src={`/kit/icons/${product.id}.svg`} alt="" width={34} height={34} />
         {product.name}
       </a>
       <nav className="top-links" aria-label="Pages">
         <Links />
       </nav>
       <div className="top-tools">
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <button type="button" className="tool" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
           <Sun className="sun" size={20} aria-hidden="true" />
@@ -58,6 +60,7 @@ function Header() {
           </a>
           <Links onLeave={close} />
         </nav>
+        <DesignSwitch here="new" row className="drawer-design" />
       </dialog>
     </header>
   );

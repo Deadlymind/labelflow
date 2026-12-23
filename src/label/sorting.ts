@@ -38,11 +38,11 @@ function amountsIn(cells: readonly string[]): Value | undefined {
 export function sortBy<T>(rows: readonly T[], cellOf: (row: T) => string, reverse: boolean, language?: string): T[] {
   const cells = rows.map(cellOf);
   const filled = cells.filter((cell) => cell.trim());
-  const valueOf = datesIn(filled, language) ?? amountsIn(filled) ?? (() => undefined);
+  const worthOf = datesIn(filled, language) ?? amountsIn(filled) ?? (() => undefined);
   const { compare } = new Intl.Collator(language, { numeric: true, sensitivity: "base" });
   const turn = reverse ? -1 : 1;
   return rows
-    .map((row, index) => ({ row, cell: cells[index], empty: !cells[index].trim(), value: valueOf(cells[index]) }))
+    .map((row, index) => ({ row, cell: cells[index], empty: !cells[index].trim(), value: worthOf(cells[index]) }))
     .sort((a, b) => {
       if (a.empty || b.empty) return Number(a.empty) - Number(b.empty);
       if (a.value !== undefined && b.value !== undefined && a.value !== b.value) return turn * (a.value - b.value);

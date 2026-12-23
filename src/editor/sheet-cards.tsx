@@ -17,8 +17,8 @@ import { Card } from "./part-cards";
 import { paperOf } from "./project";
 import { putBack, without } from "./shelf";
 
-/** What most printers cannot reach, in mm. */
-const whiteEdge = 4;
+/** Closer to the edge of the paper than this, in mm, most printers leave it white. */
+const whiteEdge = 3;
 const perPage = (stock: Stock) => t("{count} per page", { count: placesOn(stock) });
 /** "21 per page, 63.5 × 38.1 mm (L7160)" */
 function describe(stock: Stock): string {

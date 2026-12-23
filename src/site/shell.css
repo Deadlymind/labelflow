@@ -120,16 +120,34 @@
   display: grid;
   margin-top: 10px;
 }
-.drawer a {
+.drawer nav a {
   padding: 12px 4px;
   border-bottom: 1px solid var(--line);
   font: 800 34px/1.1 var(--narrow);
   text-decoration: none;
 }
-.drawer a[aria-current] {
+.drawer nav a[aria-current] {
   text-decoration: underline;
   text-decoration-thickness: 4px;
   text-underline-offset: 6px;
+}
+
+/* It leads to the same page in another dress, so it is set apart from the pages. */
+.drawer-design {
+  gap: 12px;
+  min-height: 56px;
+  margin-top: 14px;
+  padding: 10px 4px;
+  font: 700 19px/1.25 var(--plain);
+  text-decoration: none;
+}
+.drawer-design:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.drawer-design svg {
+  flex: none;
 }
 
 .foot {
@@ -160,7 +178,8 @@
     min-height: 60px;
     padding-block: 10px 6px;
   }
-  .top-links {
+  .top-links,
+  .top .ld-design {
     display: none;
   }
   .top-menu {

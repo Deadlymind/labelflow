@@ -72,6 +72,7 @@
   }
 }
 .sizes-lists .btn {
+  grid-column: 1 / -1;
   align-self: start;
   justify-self: start;
 }

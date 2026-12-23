@@ -84,3 +84,42 @@ export async function downloaded(page: Page, press: () => Promise<unknown>): Pro
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
   return { name: file.suggestedFilename(), bytes: Buffer.concat(chunks) };
 }
+
+/** Puts things into the storage of the browser, just as another version of the app has left them there. */
+export const store = (page: Page, entries: Record<string, unknown>) =>
+  page.evaluate(
+    (things) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("loadout", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const work = request.result.transaction("drafts", "readwrite");
+          for (const [key, value] of Object.entries(things)) work.objectStore("drafts").put(value, key);
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+        };
+      }),
+    entries,
+  );
+/** Everything the editor has stored, as one text. */
+export const drafts = (page: Page): Promise<string> =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        const request = indexedDB.open("loadout", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const shelf = request.result.transaction("drafts").objectStore("drafts");
+          const [names, things] = [shelf.getAllKeys(), shelf.getAll()];
+          things.onerror = () => reject(things.error);
+          things.onsuccess = () => {
+            request.result.close();
+            resolve(JSON.stringify(names.result.map((name, index) => [name, things.result[index]])));
+          };
+        };
+      }),
+  );

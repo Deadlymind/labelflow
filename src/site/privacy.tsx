@@ -1,6 +1,7 @@
 "use client";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { DesignNote } from "@/design/DesignSwitch";
 import { clearShelves, type Inventory, isEmpty, lookThrough } from "@/editor/kept";
 import { forgetHandover } from "@/handover";
 import { plural, t } from "@/i18n";
@@ -21,6 +22,7 @@ export function Privacy() {
           <h2>Files stay on your device</h2>
           <p>LabelFlow reads your files, draws the labels and writes the PDF inside this browser. Nothing you open is uploaded, and there is no account, no tracking and no advertising.</p>
           <p>As with every website, the server that delivers these pages sees which internet address asks for them. It does not learn what you do here.</p>
+          <DesignNote />
         </section>
         <section>
           <h2>Downloads</h2>

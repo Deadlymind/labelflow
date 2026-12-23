@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
 import * as xlsx from "xlsx";
-import { bar, cell, csv, downloaded, files, onLabel, openEditor, readPdf, side, view } from "./bench";
+import { bar, cell, csv, downloaded, files, onLabel, openEditor, readPdf, side, store, view } from "./bench";
 import { png } from "./samples";
 import { settle, shoot, sizes } from "./site";
 
@@ -11,33 +11,14 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize(sizes.desktop);
 });
 
-/** Puts things into the storage of the browser, just as another version of the app has left them there. */
-const store = (page: Page, entries: Record<string, unknown>) =>
-  page.evaluate(
-    (things) =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open("loadout", 1);
-        request.onupgradeneeded = () => request.result.createObjectStore("drafts");
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const work = request.result.transaction("drafts", "readwrite");
-          for (const [key, value] of Object.entries(things)) work.objectStore("drafts").put(value, key);
-          work.onerror = () => reject(work.error);
-          work.oncomplete = () => {
-            request.result.close();
-            resolve();
-          };
-        };
-      }),
-    entries,
-  );
-
 /** The colour somebody sees at a place in the window. */
 async function seen(page: Page, spot: { x: number; y: number }): Promise<number[]> {
   const shot = await page.screenshot({ clip: { x: Math.round(spot.x), y: Math.round(spot.y), width: 1, height: 1 } });
-  const at = shot.indexOf("IDAT");
+  // Its data can lie in several pieces.
+  const data: Buffer[] = [];
+  for (let at = 8; at < shot.length; at += 12 + shot.readUInt32BE(at)) if (shot.toString("latin1", at + 4, at + 8) === "IDAT") data.push(shot.subarray(at + 8, at + 8 + shot.readUInt32BE(at)));
   // One pixel after the filter of its row, which has no neighbour to refer to.
-  return [...inflateSync(shot.subarray(at + 4, at + 4 + shot.readUInt32BE(at - 4)))].slice(1, 4);
+  return [...inflateSync(Buffer.concat(data))].slice(1, 4);
 }
 /** The same on the label, in mm from its upper left corner. */
 const colourAt = async (page: Page, x: number, y: number) => seen(page, await onLabel(page, x, y));
