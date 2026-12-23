@@ -773,3 +773,24 @@
     hyphens: manual;
   }
 }
+
+/* The names beside the paper and under the templates stay in one piece: "Afbeelding", "Штрихкод", "Marmeladenetikett". */
+html:not([lang="en"]) .tile > span:last-child {
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  text-overflow: clip;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+@media (min-width: 861px) {
+  html:not([lang="en"]) .rail {
+    padding-inline: 3px;
+  }
+  html:not([lang="en"]) .rail button {
+    padding-inline: 0;
+    font-size: 12.5px;
+    letter-spacing: -0.02em;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
