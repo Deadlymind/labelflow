@@ -126,6 +126,12 @@ export function Verdict({ checks, missing, guesses, count, left, blank, onShow, 
         <>
           <TriangleAlert size={19} aria-hidden="true" />
           <span>{checks.labels ? plural(checks.labels, "{count} label needs a look", "{count} labels need a look") : missing.length ? t("A column is missing") : left ? t("Too many labels") : t("Look at the copies")}</span>
+          {/* In a narrow bar only the number stands beside the sign. Screen readers still hear the words. */}
+          {checks.labels > 0 && (
+            <b className="verdict-count" aria-hidden="true">
+              {figure(checks.labels)}
+            </b>
+          )}
         </>
       }
     >

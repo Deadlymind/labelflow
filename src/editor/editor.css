@@ -424,6 +424,9 @@
 .verdict-bad:hover {
   background: #a52613;
 }
+.verdict-count {
+  display: none;
+}
 .menu:has(.findings) {
   max-width: min(420px, calc(100vw - 16px));
 }
@@ -714,10 +717,15 @@
 }
 @media (max-width: 480px), (min-width: 861px) and (max-width: 1080px) {
   .verdict-bad {
+    justify-content: center;
+    min-width: 44px;
     padding-inline: 9px;
-    font-size: 14.5px;
   }
-  .verdict:not(.verdict-bad) span {
+  .verdict-count {
+    display: block;
+    font-variant-numeric: tabular-nums;
+  }
+  .verdict span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -793,4 +801,9 @@ html:not([lang="en"]) .tile > span:last-child {
     overflow-wrap: normal;
     hyphens: manual;
   }
+}
+
+/* The name of a slider may run on above its line, where nothing else stands. */
+html:not([lang="en"]) .slider .field > label {
+  white-space: nowrap;
 }
