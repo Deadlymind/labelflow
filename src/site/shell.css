@@ -41,6 +41,12 @@
 .brand img {
   border-radius: 8px;
 }
+/* Outside English, language.css lets words break anywhere. The name of the app stays whole. */
+html[lang] .top:has(.ld-lang) a.brand {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .top-links {
   display: flex;
   flex-wrap: wrap;
@@ -123,7 +129,7 @@
 .drawer nav a {
   padding: 12px 4px;
   border-bottom: 1px solid var(--line);
-  font: 800 34px/1.1 var(--narrow);
+  font: 800 min(34px, 9.4vw) / 1.1 var(--narrow);
   text-decoration: none;
 }
 .drawer nav a[aria-current] {
@@ -173,6 +179,30 @@
   outline-color: #f2c36b;
 }
 
+/* The names of the pages are long in some languages, and the button for the design wants its place too. */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .top {
+    gap: 16px;
+  }
+  .top-links {
+    column-gap: 12px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1050px) {
+  .top {
+    gap: 12px;
+  }
+  .top-links {
+    column-gap: 0;
+  }
+  .top-tools {
+    gap: 0;
+  }
+  .brand {
+    font-size: 27px;
+    gap: 8px;
+  }
+}
 @media (max-width: 860px) {
   .top {
     min-height: 60px;
@@ -198,6 +228,15 @@
   .top .ld-lang {
     width: 40px;
     min-width: 40px;
+  }
+}
+@media (max-width: 340px) {
+  .top {
+    gap: 8px;
+  }
+  .brand {
+    font-size: 24px;
+    gap: 6px;
   }
 }
 @media print {

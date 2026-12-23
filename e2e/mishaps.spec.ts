@@ -188,6 +188,10 @@ test("looking at other designs never costs anybody their work", async ({ page })
   const list = page.getByRole("dialog", { name: "Your earlier work" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await expect(list.getByRole("listitem").first()).toContainText("12 rows");
+  // Both have the same name. A small label shows which is the badge and which the product.
+  await expect(list.locator("canvas")).toHaveCount(2);
+  const drawn = await list.locator("canvas").evaluateAll((all) => all.map((canvas) => (canvas as HTMLCanvasElement).toDataURL()));
+  expect(new Set(drawn).size).toBe(2);
   await shoot(page, "app-earlier-work");
   await list.getByRole("button", { name: "Delete “The little jam fair”" }).first().click();
   await expect(list.getByRole("listitem")).toHaveCount(1);

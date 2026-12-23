@@ -13,7 +13,7 @@ test("a table that is open in the classic design stays open, and the new design 
   const faults = listen(page);
   await open(page, "/editor/", "classic");
   await openTable(page);
-  await expect(page.getByText("2 records")).toBeVisible();
+  await expect(page.getByText(/^2 records · /)).toBeVisible();
   // It lies nowhere but on this page, so nothing may take the place of this page.
   await page.waitForTimeout(1500);
   expect(await stored(page)).toEqual({});
@@ -22,7 +22,7 @@ test("a table that is open in the classic design stays open, and the new design 
   await expect(beside).toHaveURL((address) => address.pathname === "/editor/" && !address.searchParams.has("look"));
   await expect(cell(beside, "Name", 1)).toHaveValue("Leila Santos");
   await shows(page, "classic");
-  await expect(page.getByText("2 records")).toBeVisible();
+  await expect(page.getByText(/^2 records · /)).toBeVisible();
   await shoot(page, "1-table");
   expect(faults).toEqual([]);
 });
@@ -38,9 +38,9 @@ test("work of the new design waits there while somebody works in the classic one
   expect(before).toContain("Edda Holm");
 
   await press(page, "new");
-  await expect(page.getByText("12 records")).toBeVisible();
+  await expect(page.getByText(/^12 records · /)).toBeVisible();
   await openTable(page);
-  await expect(page.getByText("2 records")).toBeVisible();
+  await expect(page.getByText(/^2 records · /)).toBeVisible();
   await page.waitForTimeout(1500);
   expect(await drafts(page)).toBe(before);
 

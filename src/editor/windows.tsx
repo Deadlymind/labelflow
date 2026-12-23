@@ -1,16 +1,20 @@
 "use client";
 import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { plural, t } from "@/i18n";
+import { plural, rtl, t } from "@/i18n";
 import { toast } from "@/kit";
 import { newId } from "@/label/design";
+import { prepare } from "@/label/draw";
+import { numberAt } from "@/label/fields";
 import { packed } from "@/label/pictures";
 import { hasHeader, most, parseText, widthOf } from "@/label/table";
 import { Dialog } from "@/ui/dialog";
 import { Check } from "@/ui/field";
+import { LabelCanvas } from "@/ui/label-canvas";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
 import { type EarlierWork, mostEarlier } from "./earlier";
+import { designOf, readProject, tableOf } from "./project";
 import { putFirst, type SavedDesign } from "./shelf";
 import type { Trouble } from "./use-export";
 
@@ -145,6 +149,27 @@ export function DesignWindow({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The first label of a piece of work, because several can have one name. Its pictures are left out: their names may mean others in the work that is open. */
+function Miniature({ project: data }: Pick<EarlierWork, "project">) {
+  const drawn = useMemo(() => {
+    const project = readProject(data);
+    if (!project) return undefined;
+    const [design, table] = [designOf(project), tableOf(project)];
+    const ready = prepare({ ...design, parts: design.parts.filter(({ kind }) => kind !== "picture") }, table.columns);
+    return { ready, cells: table.rows[0]?.cells ?? [], number: numberAt(project.numbering, 0) };
+  }, [data]);
+  if (!drawn) return null;
+  const { w, h } = drawn.ready.design;
+  const scale = Math.min(76 / w, 48 / h);
+  return (
+    <span className="tile-ground">
+      <span className="tile-label" style={{ width: w * scale, height: h * scale }}>
+        <LabelCanvas {...drawn} scale={scale} leftwards={rtl()} />
+      </span>
+    </span>
+  );
+}
+
 /** The pieces of work that made room for others. */
 export function EarlierWindow({ works, onClose, onOpen, onForget }: { works: readonly EarlierWork[]; onClose: () => void; onOpen: (work: EarlierWork) => void; onForget: (work: EarlierWork) => void }) {
   const day = new Intl.DateTimeFormat(useLocale(), { dateStyle: "medium", timeStyle: "short" });
@@ -156,11 +181,14 @@ export function EarlierWindow({ works, onClose, onOpen, onForget }: { works: rea
         {works.map((work) => (
           <li key={work.id}>
             <button type="button" onClick={() => onOpen(work)}>
-              <strong data-user-content="">{work.name || t("Your table")}</strong>
-              <small translate="no">
-                {plural(work.rows, "{count} row", "{count} rows")}
-                {work.at > 0 && ` · ${day.format(work.at)}`}
-              </small>
+              <Miniature project={work.project} />
+              <span>
+                <strong data-user-content="">{work.name || t("Your table")}</strong>
+                <small translate="no">
+                  {plural(work.rows, "{count} row", "{count} rows")}
+                  {work.at > 0 && ` · ${day.format(work.at)}`}
+                </small>
+              </span>
             </button>
             <button type="button" className="icon-button" aria-label={t("Delete “{name}”", { name: work.name })} title={t("Delete “{name}”", { name: work.name })} onClick={() => onForget(work)}>
               <Trash2 size={18} aria-hidden="true" />

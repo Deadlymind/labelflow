@@ -469,10 +469,12 @@
   border-bottom: 1.5px solid var(--line);
 }
 .works li > button:first-child {
+  display: flex;
   flex: 1;
+  gap: 14px;
+  align-items: center;
   min-width: 0;
-  min-height: 58px;
-  padding: 8px 10px;
+  padding: 8px;
   border-radius: 4px;
   text-align: start;
 }
@@ -481,6 +483,11 @@
 }
 .works li > button:first-child:focus-visible {
   outline-offset: -3px;
+}
+.works .tile-ground {
+  flex: none;
+  width: 88px;
+  height: 60px;
 }
 .works strong {
   display: block;
