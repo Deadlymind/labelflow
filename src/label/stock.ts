@@ -56,6 +56,7 @@ function centred(id: string, page: { w: number; h: number }, { cols, rows, w, h,
 }
 const a4 = (id: string, grid: Grid, more?: Partial<Stock>) => centred(id, papers.a4, grid, more);
 const us = (id: string, grid: Grid, more?: Partial<Stock>) => centred(id, papers.letter, grid, more);
+const full = (id: string, grid: Grid, codes: string) => a4(id, { ...grid, round: 0 }, { codes });
 const roll = (w: number, h: number, corner = 2): Stock => ({ id: `roll-${w}x${h}`, kind: "roll", page: { w, h }, cols: 1, rows: 1, w, h, round: corner, left: 0, top: 0, across: w, down: h });
 
 /** Divides plain paper evenly, for cutting by hand. */
@@ -70,11 +71,22 @@ export const stocks: readonly Stock[] = [
   a4("a4-24", { cols: 3, rows: 8, w: 63.5, h: 33.9, gapX: 2.5 }, { codes: "L7159" }),
   a4("a4-21", { cols: 3, rows: 7, w: 63.5, h: 38.1, gapX: 2.5 }, { codes: "L7160" }),
   a4("a4-18", { cols: 3, rows: 6, w: 63.5, h: 46.6, gapX: 2.5 }, { codes: "L7161" }),
+  a4("a4-16", { cols: 2, rows: 8, w: 99.1, h: 33.9, gapX: 2.5 }, { codes: "L7162" }),
   a4("a4-14", { cols: 2, rows: 7, w: 99.1, h: 38.1, gapX: 2.5 }, { codes: "L7163" }),
   a4("a4-12", { cols: 3, rows: 4, w: 63.5, h: 72, gapX: 2.5 }, { codes: "L7164" }),
   a4("a4-10", { cols: 2, rows: 5, w: 99.1, h: 57, gapX: 2.5 }, { codes: "L7173" }),
   a4("a4-8", { cols: 2, rows: 4, w: 99.1, h: 67.7, gapX: 2.5 }, { codes: "L7165" }),
   a4("a4-4", { cols: 2, rows: 2, w: 99.1, h: 139, gapX: 2.5 }, { codes: "L7169" }),
+  // These fill the paper from side to side, one label right next to the other.
+  full("a4-40-full", { cols: 4, rows: 10, w: 52.5, h: 29.7 }, "3651"),
+  full("a4-24-35", { cols: 3, rows: 8, w: 70, h: 35 }, "3422"),
+  full("a4-24-36", { cols: 3, rows: 8, w: 70, h: 36 }, "3475"),
+  full("a4-24-37", { cols: 3, rows: 8, w: 70, h: 37 }, "3474"),
+  full("a4-21-full", { cols: 3, rows: 7, w: 70, h: 42.3 }, "3652"),
+  full("a4-12-full", { cols: 2, rows: 6, w: 105, h: 48 }, "3424"),
+  full("a4-10-full", { cols: 2, rows: 5, w: 105, h: 57 }, "3425"),
+  full("a4-8-full", { cols: 2, rows: 4, w: 105, h: 74 }, "3427"),
+  full("a4-4-full", { cols: 2, rows: 2, w: 105, h: 148 }, "3483"),
   divided("a4-badges", papers.a4, 2, 4, 10, 4),
   divided("a4-cards", papers.a4, 3, 8, 10, 4),
   divided("a4-whole", across(papers.a4), 1, 1, 0, 0),
@@ -95,6 +107,10 @@ export const stocks: readonly Stock[] = [
 export const stockOf = (id: string): Stock => stocks.find((stock) => stock.id === id) ?? stocks[3];
 
 export const placesOn = (stock: Stock): number => stock.cols * stock.rows;
+/** Sheets with many labels first, as people look for them: by how many there are on a sheet. */
+export const byPlaces = (list: readonly Stock[]): Stock[] => list.toSorted((a, b) => placesOn(b) - placesOn(a));
+/** How close the labels come to the edge of the paper, where most printers cannot print. */
+export const edgeOf = ({ page, left, top, cols, rows, w, h, across, down }: Stock): number => Math.min(left, top, page.w - left - (cols - 1) * across - w, page.h - top - (rows - 1) * down - h);
 /** The upper left corner of a place on the sheet. */
 export const cornerOf = (stock: Stock, place: number): { x: number; y: number } => ({ x: stock.left + (place % stock.cols) * stock.across, y: stock.top + Math.floor(place / stock.cols) * stock.down });
 

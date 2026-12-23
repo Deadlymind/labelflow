@@ -111,10 +111,24 @@ describe("a project", () => {
     expect(designOf(onStock(there, mine.stock))).toEqual(designOf(mine));
   });
 
+  it("shows where to cut on plain paper until somebody chooses something else", () => {
+    const badges = newProject("badge");
+    expect([plan(badges).guides, plan({ ...badges, guides: "lines" }).guides, plan({ ...badges, guides: "none" }).guides]).toEqual(["marks", "lines", "none"]);
+    expect(plan(newProject()).guides).toBe("none");
+    // No margin for the marks, so there are lines, and nothing at all to cut on a page of its own.
+    expect(plan({ ...badges, guides: "marks", stock: divided("own-1", papers.a4, 2, 4, 5, 4) }).guides).toBe("lines");
+    expect(plan(newProject("certificate")).guides).toBe("none");
+    expect(onStock({ ...badges, guides: "none" }, stockOf("a4-cards")).guides).toBeNull();
+    // Work of the first weeks knows lines only.
+    const { guides: _, ...old } = JSON.parse(JSON.stringify(badges));
+    expect(readProject({ ...old, cutLines: true })?.guides).toBe("lines");
+    expect(readProject({ ...old, cutLines: false })?.guides).toBeNull();
+  });
+
   it("comes back from the storage as it was", () => {
-    const mine = { ...own(newProject()), name: "Jars", used: [2], copies: 3, sort: "Jam", cutLines: true };
+    const mine = { ...own(newProject()), name: "Jars", used: [2], copies: 3, sort: "Jam", guides: "lines" as const };
     const back = readProject(JSON.parse(JSON.stringify(mine)));
-    expect(back).toMatchObject({ name: "Jars", used: [2], copies: 3, sort: "Jam", cutLines: true, stock: { id: "a4-10" } });
+    expect(back).toMatchObject({ name: "Jars", used: [2], copies: 3, sort: "Jam", guides: "lines", stock: { id: "a4-10" } });
     expect(back?.table).toEqual(mine.table);
     expect(readProject(JSON.parse(JSON.stringify(newProject("jar"))))).toMatchObject({ table: null, design: "jar" });
   });

@@ -32,7 +32,7 @@ export function useParts(plan: Plan, act: Actions, onLabel: () => void) {
   /** The design while something is dragged, before it is a step that can be undone. */
   const [live, setLive] = useState<Design | null>(null);
   const design = live ?? plan.design;
-  const ready = useMemo(() => (live ? prepare(live, table.columns) : plan.ready), [live, plan.ready, table.columns]);
+  const ready = useMemo(() => (live ? prepare(live, table.columns, plan.guides === "marks") : plan.ready), [live, plan.ready, plan.guides, table.columns]);
 
   const place = (made: readonly Part[]) => {
     act.design((now) => add(now, ...made));

@@ -59,6 +59,8 @@ export function Editor() {
   const [popup, open] = useState<Popup | null>(null);
   const close = () => open(null);
   const [zoom, setZoom] = useState({ label: 1, sheet: 1 });
+  /** Between all of it and eight times as large. */
+  const zoomTo = (next: (old: number) => number) => setZoom((old) => ({ ...old, [view]: Math.min(8, Math.max(1, next(old[view]))) }));
   const [scale, setScale] = useState(0);
   const [tall, setTall] = useState(usualHeight);
   const view = tab === "sheet" ? "sheet" : "label";
@@ -79,8 +81,8 @@ export function Editor() {
 
   const printed = useMemo(() => jobs.reduce((sum, { copy }) => sum + (copy ? 0 : 1), 0), [jobs]);
   const blank = !plan.design.parts.length;
-  // An empty sheet with its cut guides can still be of use.
-  const nothing = !jobs.length ? t("There is no label to print. Switch on at least one row.") : blank && !project.cutLines ? t("There is nothing on the label yet. Put a text, a code or a picture on it.") : undefined;
+  // An empty sheet with lines to cut along can still be of use.
+  const nothing = !jobs.length ? t("There is no label to print. Switch on at least one row.") : blank && plan.guides !== "lines" ? t("There is nothing on the label yet. Put a text, a code or a picture on it.") : undefined;
 
   const [sheet, setSheet] = useState(0);
   const sheetAt = Math.min(sheet, Math.max(0, sheets - 1));
@@ -109,7 +111,7 @@ export function Editor() {
   // The place where something was sent off says what comes next.
   const sending = useRef(false);
   const out = useExport({
-    job: { ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, cutLines: project.cutLines, title: plan.title, language, leftwards: rtl() },
+    job: { ready: plan.ready, stock, jobs, free: plan.free, numbering, correction, guides: plan.guides, title: plan.title, language, leftwards: rtl() },
     checks,
     plan,
     missing,
@@ -251,10 +253,11 @@ export function Editor() {
               free={plan.free}
               used={project.used}
               numbering={numbering}
-              cutLines={project.cutLines}
+              guides={plan.guides}
               sheet={sheetAt}
               sheets={sheets}
               zoom={zoom.sheet}
+              onZoom={(by) => zoomTo((old) => old * by)}
               onScale={setScale}
               current={place.index}
               onUse={(spot) => {
@@ -277,7 +280,7 @@ export function Editor() {
                 round={stock.round}
                 waiting={!known}
                 zoom={zoom.label}
-                onZoom={(by) => setZoom((old) => ({ ...old, label: Math.min(8, Math.max(1, old.label * by)) }))}
+                onZoom={(by) => zoomTo((old) => old * by)}
                 onScale={setScale}
                 leftwards={rtl()}
                 selection={parts.selection}
@@ -314,7 +317,7 @@ export function Editor() {
           {view === "sheet" ? <Leaf kind="sheet" at={sheets ? sheetAt : -1} count={sheets} onGo={setSheet} /> : <Leaf kind="label" at={place.index} count={jobs.length} onGo={front.show} />}
           <div className="leaf-end">
             <Verdict checks={checks} missing={missing} guesses={plan.guesses} count={jobs.length} left={plan.left} blank={blank} onShow={({ index, finding }) => showPart(finding.part, index)} onPart={(part) => showPart(part)} onRow={(row) => showCell(row, project.copiesFrom)} onSheet={() => go("sheet")} />
-            <Zoom scale={scale} zoom={zoom[view]} onZoom={(next) => setZoom((old) => ({ ...old, [view]: Math.min(8, Math.max(1, next)) }))} />
+            <Zoom scale={scale} zoom={zoom[view]} onZoom={(next) => zoomTo(() => next)} />
           </div>
         </div>
 

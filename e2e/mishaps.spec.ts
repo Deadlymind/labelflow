@@ -32,14 +32,15 @@ const store = (page: Page, entries: Record<string, unknown>) =>
     entries,
   );
 
-/** The colour somebody sees at a place on the label, in mm from its upper left corner. */
-async function colourAt(page: Page, x: number, y: number): Promise<number[]> {
-  const spot = await onLabel(page, x, y);
+/** The colour somebody sees at a place in the window. */
+async function seen(page: Page, spot: { x: number; y: number }): Promise<number[]> {
   const shot = await page.screenshot({ clip: { x: Math.round(spot.x), y: Math.round(spot.y), width: 1, height: 1 } });
   const at = shot.indexOf("IDAT");
   // One pixel after the filter of its row, which has no neighbour to refer to.
   return [...inflateSync(shot.subarray(at + 4, at + 4 + shot.readUInt32BE(at - 4)))].slice(1, 4);
 }
+/** The same on the label, in mm from its upper left corner. */
+const colourAt = async (page: Page, x: number, y: number) => seen(page, await onLabel(page, x, y));
 
 type Sheets = Record<string, xlsx.WorkSheet>;
 const workbook = (name: string, sheets: Sheets) => ({ name, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(xlsx.write({ SheetNames: Object.keys(sheets), Sheets: sheets }, { type: "array", bookType: "xlsx" }) as ArrayBuffer) });
@@ -48,25 +49,25 @@ const question = (page: Page) => page.getByRole("dialog", { name: "Before you pr
 
 test("counts copies the way people write numbers, and asks about the rest", async ({ page }) => {
   await openEditor(page);
-  await files(page).setInputFiles(csv("Jars.csv", 'Jar,Copies\nPlum,"1,000"\nFig,12\nPear,\nQuince,two\n'));
+  await files(page).setInputFiles(csv("Jars.csv", 'Jar,Copies\nPlum,"1,000"\nFig,\nPear,\nQuince,two\n'));
   await expect(cell(page, "Jar", 4)).toHaveValue("Quince");
   await view(page, "Sheet").click();
   await side(page).getByRole("combobox", { name: "How many of each" }).selectOption("=Copies");
   await expect(side(page).getByText("“1,000” counts as 1000 labels.")).toBeVisible();
   await expect(side(page).getByText("“two” is not a whole number. 1 label is printed for this row.")).toBeVisible();
-  // 1000 + 12 + 1 + 1, ten on a sheet.
-  await expect(page.getByText("1014 labels, 102 sheets")).toBeVisible();
+  // 1000 + 1 + 1 + 1, ten on a sheet.
+  await expect(page.getByText("1003 labels, 101 sheets")).toBeVisible();
   await side(page).getByRole("button", { name: "Show the first one" }).scrollIntoViewIfNeeded();
   await shoot(page, "app-copies");
   await page.getByRole("button", { name: "Download PDF" }).click();
   await expect(question(page)).toContainText("1 row has no clear number of copies.");
   await question(page).getByRole("button", { name: "Show the first one" }).click();
-  await expect(page.getByRole("textbox", { name: "Number of the label" })).toHaveValue("1014");
+  await expect(page.getByRole("textbox", { name: "Number of the label" })).toHaveValue("1003");
   await cell(page, "Copies", 4).fill("2");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("All 1015 labels are ready")).toBeVisible();
+  await expect(page.getByText("All 1004 labels are ready")).toBeVisible();
   const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
-  expect(readPdf(bytes).pages).toBe(102);
+  expect(readPdf(bytes).pages).toBe(101);
 });
 
 test("another version of a list keeps the copies and the order, and says which columns are a guess", async ({ page }) => {
@@ -81,15 +82,43 @@ test("another version of a list keeps the copies and the order, and says which c
   await expect(page.getByText("4 labels, 1 sheet")).toBeVisible();
   // The columns stand in another order, and somebody likes capitals.
   await files(page).setInputFiles(csv("June.csv", "SEATS,City,Guest\n3,Rome,Ivo\n4,Cork,Eda\n"));
-  await expect(cell(page, "Guest", 2)).toHaveValue("Ivo");
+  await expect(cell(page, "Guest", 1)).toHaveValue("Ivo");
   await expect(copies).toHaveValue("=SEATS");
   await expect(page.getByText("7 labels, 1 sheet")).toBeVisible();
-  await expect(cell(page, "City", 1)).toHaveValue("Cork");
+  // Cork comes before Rome, whatever the file says.
+  await expect(page.locator(".grid tbody tr").first().getByRole("textbox").first()).toHaveValue("4");
   await expect(says(page)).not.toContainText("guess");
   await files(page).setInputFiles(csv("July.csv", "Person,City\nIvo,Rome\nEda,Cork\n"));
   await expect(says(page)).toContainText("Check the label, because these columns are only a guess: “Person” for “Guest”.");
   await shoot(page, "app-guessed-columns");
   await expect(copies).toHaveValue("");
+});
+
+test("paper that is cut gets marks, and colour goes over the edge", async ({ page }) => {
+  await openEditor(page, "/editor/?design=badge");
+  await view(page, "Sheet").click();
+  const guides = side(page).getByRole("combobox", { name: "Cut guides" });
+  await expect(guides).toHaveValue("marks");
+  await expect(side(page).getByText("goes 2 mm over it, so no white is left when a cut is not exact.")).toBeVisible();
+  const paper = page.locator(".sheet-stage .sheet-page:not(.sheet-beside)");
+  /** On US Letter, the first badge ends 105.95 mm from the left and the next one begins 4 mm later. The band is 17 mm high. */
+  const besideTheBand = async () => {
+    const box = await paper.boundingBox();
+    if (!box) throw new Error("There is no sheet.");
+    return seen(page, { x: box.x + (box.width * 107) / 215.9, y: box.y + (box.height * 20) / 279.4 });
+  };
+  await expect.poll(besideTheBand).toEqual([197, 50, 28]);
+  await shoot(page, "app-cut-marks");
+  const strokes = async () => {
+    const { bytes } = await downloaded(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    return readPdf(bytes).contents.map((content) => content.match(/ l S Q/g)?.length ?? 0);
+  };
+  // Four edges across and eight down, each with a mark at both ends.
+  expect(await strokes()).toEqual([24, 24]);
+  await guides.selectOption("lines");
+  await expect.poll(besideTheBand).toEqual([255, 255, 255]);
+  await shoot(page, "app-cut-lines");
+  expect(await strokes()).toEqual([0, 0]);
 });
 
 test("says what a spreadsheet hides, and which of two tables it opens", async ({ page }) => {
@@ -119,11 +148,9 @@ test("a later picture takes the place of an older one with the same name, for go
   };
   await place("5", "5");
   // A second one just like it, further to the right. It keeps the green picture, and the first follows the column.
-  await page.keyboard.press("Escape");
-  await side(page).getByRole("button", { name: "logo.png" }).click();
-  await page.keyboard.press("ControlOrMeta+d");
+  await side(page).getByRole("button", { name: "Duplicate" }).click();
   await place("60", "5");
-  await page.keyboard.press("Escape");
+  await side(page).getByRole("button", { name: "Back to the whole label" }).click();
   await side(page).getByRole("button", { name: "logo.png" }).last().click();
   await expect(side(page).getByRole("textbox", { name: "From the left" })).toHaveValue("5");
   await side(page).getByRole("combobox", { name: "Which picture" }).selectOption("=Sign");
@@ -226,6 +253,67 @@ test("an open menu stays with its button when the window changes", async ({ page
   expect(await beside()).toEqual([0, 0]);
   await page.setViewportSize({ width: 1180, height: 760 });
   await expect.poll(beside).toEqual([0, 0]);
+});
+
+test("two fingers zoom at the place they are at, and one moves the label", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await openEditor(page);
+  const hand = await context.newCDPSession(page);
+  type Point = [x: number, y: number];
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: Point[]) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const frame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  /** Moves every finger to its last place in ten steps. */
+  const draw = async (...ways: [from: Point, to: Point][]) => {
+    await touch("touchStart", ways[0][0]);
+    if (ways[1]) await touch("touchStart", ways[0][0], ways[1][0]);
+    for (let step = 1; step <= 10; step += 1) {
+      await touch("touchMove", ...ways.map(([from, to]): Point => [from[0] + ((to[0] - from[0]) * step) / 10, from[1] + ((to[1] - from[1]) * step) / 10]));
+      await frame();
+    }
+    await touch("touchEnd");
+    await page.waitForTimeout(400);
+  };
+  const paper = async (what: string) => {
+    const box = await page.locator(what).boundingBox();
+    if (!box) throw new Error("There is no paper.");
+    return box;
+  };
+  for (const [tab, what] of [["Label", ".stage-label[data-now]"], ["Sheet", ".sheet-stage .sheet-page:not(.sheet-beside)"]] as const) {
+    await page.locator(".tabs").getByRole("button", { name: tab }).tap();
+    await page.waitForTimeout(300);
+    const before = await paper(what);
+    // The place between the fingers, a third from the left. They start 60 pixels apart and end 150 pixels apart, 20 pixels lower.
+    const [x, y] = [before.x + before.width / 3, before.y + before.height / 2];
+    await draw([[x - 30, y], [x - 75, y + 20]], [[x + 30, y], [x + 75, y + 20]]);
+    const large = await paper(what);
+    expect(large.width / before.width, tab).toBeCloseTo(2.5, 1);
+    // Nothing can be pulled further than its edge, and across there is enough of it.
+    expect(Math.abs(large.x + large.width / 3 - x), tab).toBeLessThan(3);
+    await shoot(page, `app-phone-zoom-${tab.toLowerCase()}`);
+    // One finger moves it on.
+    await draw([[260, y], [180, y]]);
+    const moved = await paper(what);
+    expect(moved.width, tab).toBeCloseTo(large.width, 0);
+    expect(moved.x - large.x, tab).toBeLessThan(-50);
+    // The buttons keep the middle of the view.
+    await page.getByRole("button", { name: "Show all of it" }).tap();
+    await expect.poll(async () => Math.round((await paper(what)).width)).toBe(Math.round(before.width));
+  }
+  // With a part chosen, a finger beside it moves the label all the same.
+  await page.locator(".tabs").getByRole("button", { name: "Label" }).tap();
+  const { x, y } = await onLabel(page, 20, 20);
+  await page.touchscreen.tap(x, y);
+  await expect(side(page).getByRole("textbox", { name: "Text", exact: true })).toHaveValue("{Name}");
+  const small = await paper(".stage-label[data-now]");
+  const middle = small.y + small.height / 2;
+  await draw([[150, middle], [90, middle]], [[210, middle], [270, middle]]);
+  const large = await paper(".stage-label[data-now]");
+  expect(large.width / small.width).toBeCloseTo(3, 0);
+  const below = large.y + large.height - 12;
+  await draw([[240, Math.min(below, small.y + small.height + 8)], [150, Math.min(below, small.y + small.height + 8)]]);
+  expect((await paper(".stage-label[data-now]")).x - large.x).toBeLessThan(-60);
+  await context.close();
 });
 
 test("a sheet that is used up makes room for a new one, and a correction that was forgotten comes back", async ({ page }) => {

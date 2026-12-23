@@ -4,8 +4,9 @@ import { type ReactNode, useId } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { isStraight } from "@/label/calibrate";
+import { bleed, guideKinds, marksOn } from "@/label/cutting";
 import { numberAt } from "@/label/fields";
-import { placesOn, type Stock, stocks } from "@/label/stock";
+import { byPlaces, edgeOf, placesOn, type Stock, stocks } from "@/label/stock";
 import { Check, NumberField, Pick } from "@/ui/field";
 import { figure, measure } from "@/ui/words";
 import { useBench } from "./bench";
@@ -16,6 +17,8 @@ import { Card } from "./part-cards";
 import { paperOf } from "./project";
 import { putBack, without } from "./shelf";
 
+/** What most printers cannot reach, in mm. */
+const whiteEdge = 4;
 const perPage = (stock: Stock) => t("{count} per page", { count: placesOn(stock) });
 /** "21 per page, 63.5 × 38.1 mm (L7160)" */
 function describe(stock: Stock): string {
@@ -88,7 +91,7 @@ export function SheetCards() {
           )}
           {groups.map(({ title, holds }) => (
             <optgroup key={title} label={t(title)}>
-              {stocks.filter(holds).map((one) => (
+              {byPlaces(stocks.filter(holds)).map((one) => (
                 <option key={one.id} value={one.id}>
                   {describe(one)}
                 </option>
@@ -107,7 +110,19 @@ export function SheetCards() {
             </button>
           )}
         </div>
-        {places > 1 && <Check label="Cut guides" help="Thin lines around every label" checked={project.cutLines} onChange={(cutLines) => act.settings({ cutLines })} />}
+        {stock.kind === "sheet" && edgeOf(stock) < whiteEdge && <p className="hint">Most printers leave a few millimetres at the edge of the paper white. Keep words and codes away from there.</p>}
+        {marksOn(stock).length > 0 ? (
+          <>
+            <Pick label="Cut guides" value={plan.guides} onChange={(kind) => act.settings({ guides: guideKinds.find((one) => one === kind) ?? null })}>
+              <option value="none">{t("None")}</option>
+              <option value="lines">{t("Thin lines around every label")}</option>
+              <option value="marks">{t("Marks at the edge of the paper")}</option>
+            </Pick>
+            {plan.guides === "marks" && <p className="hint" translate="no">{t("Colour that reaches the edge of a label goes {size} mm over it, so no white is left when a cut is not exact.", { size: figure(bleed) })}</p>}
+          </>
+        ) : (
+          places > 1 && <Check label="Cut guides" help="Thin lines around every label" checked={plan.guides === "lines"} onChange={(on) => act.settings({ guides: on ? "lines" : "none" })} />
+        )}
       </Card>
 
       {stock.kind === "sheet" && places > 1 && (

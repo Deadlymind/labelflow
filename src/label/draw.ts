@@ -2,6 +2,7 @@
 // people see is what they print. Everything is in mm.
 import { encode, problemOf } from "./codes";
 import { runsOf } from "./codes/qr";
+import { type Over, overEdge } from "./cutting";
 import { type CodePart, type Design, type Part, point, type Rect, type TextPart } from "./design";
 import { compile, type Filled } from "./fields";
 import { type Face, faceFor, type Measure, readsLeftwards, setText, shapes } from "./text";
@@ -26,14 +27,15 @@ export type Pen = {
 export type Ruler = (font: Face, weight: number) => Measure;
 
 /** A design made ready for a table: the texts know their columns. */
-export type Ready = { design: Design; texts: ReadonlyMap<string, Filled> };
-export function prepare(design: Design, columns: readonly string[]): Ready {
+export type Ready = { design: Design; /** As they are drawn, from back to front. */ parts: readonly Part[]; texts: ReadonlyMap<string, Filled> };
+/** `cut`: the label is cut out of plain paper along marks, so its colours run over the edge. */
+export function prepare(design: Design, columns: readonly string[], cut = false): Ready {
   const texts = new Map<string, Filled>();
   for (const part of design.parts) {
     if (part.kind === "text" || part.kind === "code") texts.set(part.id, compile(part.text, columns));
     if (part.kind === "picture" && part.from) texts.set(part.id, compile(`{${part.from}}`, columns));
   }
-  return { design, texts };
+  return { design, parts: cut ? overEdge(design) : design.parts, texts };
 }
 
 const nothing: Filled = () => "";
@@ -135,14 +137,17 @@ function drawPart(pen: Pen, part: Part, ready: Ready, values: Values, ruler: Rul
 }
 
 /** Draws a label with its upper left corner at the origin of the pen. A text that is too long ends at the edge, or it would be printed on the next label. */
-export function drawLabel(pen: Pen, ready: Ready, values: Values, ruler: Ruler, leftwards = false): void {
-  const { w, h, parts } = ready.design;
-  pen.within(w, h, () => {
-    for (const part of parts) {
+export function drawLabel(pen: Pen, ready: Ready, values: Values, ruler: Ruler, leftwards = false, over?: Over): void {
+  const { w, h } = ready.design;
+  const draw = () => {
+    for (const part of ready.parts) {
       const turn = part.turn ?? 0;
       const x = part.x + (turn === 90 || turn === 180 ? part.w : 0);
       const y = part.y + (turn === 180 || turn === 270 ? part.h : 0);
       pen.turned(x, y, turn, () => drawPart(pen, part, ready, values, ruler, leftwards));
     }
-  });
+  };
+  if (!over) return pen.within(w, h, draw);
+  const { left, top, right, bottom } = over;
+  pen.turned(-left, -top, 0, () => pen.within(w + left + right, h + top + bottom, () => pen.turned(left, top, 0, draw)));
 }

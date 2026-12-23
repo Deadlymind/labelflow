@@ -5,6 +5,8 @@
   height: 100%;
   overflow: clip;
   background: var(--ground);
+  /* One finger moves the sheet, two make it larger. The page around it stays as it is. */
+  touch-action: pan-x pan-y;
 }
 .sheet-stage[data-zoomed] {
   overflow: auto;

@@ -1,6 +1,6 @@
 .sizes {
   display: grid;
-  grid-template-columns: minmax(0, 104mm) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 105mm) minmax(0, 1fr);
   gap: 40px clamp(40px, 6vw, 104px);
   padding: clamp(72px, 8vw, 120px) var(--gutter);
 }
@@ -15,13 +15,18 @@
 }
 /* One corner in common, the smallest on top. */
 .pile {
+  --most: 150;
   position: relative;
-  height: 86mm;
+  height: calc(var(--most) * 1mm);
   direction: ltr;
 }
 .pile-label {
+  /* Where there is no room for the tallest ones, they are drawn smaller. */
+  --mm: calc(1mm * min(1, var(--most) / var(--h)));
   position: absolute;
   inset: auto auto 0 0;
+  width: calc(var(--w) * var(--mm));
+  height: calc(var(--h) * var(--mm));
   max-width: 100%;
   background: var(--label);
   box-shadow: inset 0 0 0 1px var(--cut);
@@ -41,9 +46,30 @@
 }
 .sizes-lists {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   gap: 28px 40px;
+}
+.sizes-lists [data-long] {
+  grid-column: 1 / -1;
+}
+.sizes-lists [data-long] ul {
+  columns: 2;
+  column-gap: 40px;
+}
+.sizes-lists [data-long] li {
+  break-inside: avoid;
+}
+/* The long list on the left, the two short ones below each other beside it. */
+@media (min-width: 1280px) {
+  .sizes-lists {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .sizes-lists [data-long] {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
 }
 .sizes-lists .btn {
   align-self: start;
@@ -83,20 +109,35 @@
 .sizes li a:is([data-on], :hover) small {
   color: inherit;
 }
+.sizes li b {
+  margin-inline-start: 6px;
+  font-weight: 650;
+}
 @media (max-width: 1000px) {
   .sizes {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pile {
+    --most: 86;
   }
   .sizes li a {
     padding-block: 10px;
   }
 }
 .sizes-lists section {
-  container-type: inline-size;
+  container: sizes / inline-size;
+}
+.sizes-lists [data-long] {
+  container-name: sizes-long;
 }
 /* In a narrow column the number goes below the size for all of them, not only for the long ones. */
-@container (max-width: 240px) {
+@container (max-width: 300px) {
   .sizes li a {
+    display: grid;
+  }
+}
+@container sizes-long (max-width: 640px) {
+  .sizes [data-long] li a {
     display: grid;
   }
 }

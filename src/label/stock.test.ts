@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copiesIn, freePlaces, jobsFor, mostLabels, onSheet, sheetsFor, spotOf } from "./place";
-import { cornerOf, divided, papers, placesOn, problemsOf, stockOf, stocks } from "./stock";
+import { cornerOf, divided, edgeOf, papers, placesOn, problemsOf, round, stockOf, stocks } from "./stock";
 
 describe("label sheets", () => {
   it("all fit on their paper without overlapping", () => {
@@ -15,6 +15,17 @@ describe("label sheets", () => {
     const letter = stockOf("us-30");
     expect(letter.left / 25.4).toBeCloseTo(0.1875, 3);
     expect(letter.top / 25.4).toBeCloseTo(0.5, 3);
+    for (const [codes, left, top] of [["L7162", 4.65, 12.9], ["3475", 0, 4.5], ["3474", 0, 0.5], ["3422", 0, 8.5], ["3425", 0, 6], ["3424", 0, 4.5], ["3427", 0, 0.5]] as const) {
+      const one = stocks.find((stock) => stock.codes === codes);
+      expect([codes, one && round(one.left), one && round(one.top)]).toEqual([codes, left, top]);
+    }
+  });
+
+  it("know how close they come to the edge, where printers leave the paper white", () => {
+    expect(edgeOf(stockOf("a4-21"))).toBeCloseTo(7.25, 2);
+    expect(edgeOf(stockOf("a4-24-37"))).toBeCloseTo(0, 5);
+    // The last label can come closer than the first one does.
+    expect(edgeOf({ ...stockOf("a4-21"), left: 9 })).toBeCloseTo(5.5, 5);
   });
 
   it("put the places row by row", () => {

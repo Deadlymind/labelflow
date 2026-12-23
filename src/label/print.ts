@@ -4,6 +4,7 @@
 import { picture as packedPicture } from "@/kit/picture";
 import { fontsFor, ruler as screenRuler, setFace } from "./canvas";
 import { type Correction, isStraight, targetFor } from "./calibrate";
+import { type Guides, marksOn, overAt } from "./cutting";
 import { drawLabel, type Ready, type Ruler, textIn, type Values } from "./draw";
 import { packInk } from "./fax";
 import { numberAt, type Numbering } from "./fields";
@@ -22,7 +23,7 @@ export type PrintJob = {
   free: readonly number[];
   numbering: Numbering;
   correction: Correction;
-  cutLines: boolean;
+  guides: Guides;
   title: string;
   language: string;
   leftwards: boolean;
@@ -160,7 +161,7 @@ type Watch = {
 
 /** The finished PDF. `ruler` measures texts the same way the screen does. */
 export async function makePdf(job: PrintJob, ruler: Ruler, { sheet, signal, onProgress }: Watch = {}): Promise<Blob> {
-  const { ready, stock, jobs, free, numbering, correction, cutLines } = job;
+  const { ready, stock, jobs, free, numbering, correction, guides } = job;
   const all = sheetsFor(jobs.length, stock, free);
   if (!all) throw new LabelError("There is no label to print. Switch on at least one row.");
   const sheets = sheet === undefined ? Array.from({ length: all }, (_, index) => index) : [sheet];
@@ -188,13 +189,14 @@ export async function makePdf(job: PrintJob, ruler: Ruler, { sheet, signal, onPr
     for (const { place, index } of onSheet(page, jobs.length, stock, free)) {
       const { x, y } = cornerOf(stock, place);
       move([1, 0, 0, 1, x, y], () => {
-        drawLabel(pen, ready, valuesOf(jobs[index], index, numbering), ruler, job.leftwards);
-        if (cutLines) pen.box({ x: 0, y: 0, w: stock.w, h: stock.h }, { fill: null, colour: "#a0a0a0", thick: 0.1, round: stock.round, oval: false });
+        drawLabel(pen, ready, valuesOf(jobs[index], index, numbering), ruler, job.leftwards, guides === "marks" ? overAt(stock, place) : undefined);
+        if (guides === "lines") pen.box({ x: 0, y: 0, w: stock.w, h: stock.h }, { fill: null, colour: "#a0a0a0", thick: 0.1, round: stock.round, oval: false });
       });
       done += 1;
       onProgress?.(done, count);
       await rest();
     }
+    if (guides === "marks") for (const [from, to] of marksOn(stock)) pen.stroke(from, to, { colour: "#000000", thick: 0.15, dash: "solid" });
     const { sx, sy, dx, dy } = correction;
     const body = isStraight(correction) ? content() : `q ${sx.toFixed(6)} 0 0 ${sy.toFixed(6)} ${dx.toFixed(4)} ${dy.toFixed(4)} cm\n${content()}Q\n`;
     const names = new Map<string, number>();

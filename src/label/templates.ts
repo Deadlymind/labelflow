@@ -154,7 +154,11 @@ export function templateFor(id: TemplateId, size: { w: number; h: number }, tabl
   const sample = table.rows.slice(0, 60).map((row) => row.cells);
   let drawn = template(id, size, { own: true, title: titleFrom(table.name) });
   // Prices, weights and amounts look best where the sample has its weight.
-  const [weight, amounts] = [t("Weight"), table.columns.filter((name, index) => !columnsOf(drawn).includes(name) && sample.some((cells) => cells[index]?.trim()) && sample.every((cells) => !cells[index]?.trim() || amount.test(cells[index].trim())))];
+  const [weight, amounts] = [t("Weight"), table.columns.filter((name, index) => {
+      const filled = sample.map((cells) => cells[index]?.trim() ?? "").filter(Boolean);
+      // The short EANs of small packs have no more digits than an amount can have.
+      return !columnsOf(drawn).includes(name) && filled.length > 0 && filled.every((cell) => amount.test(cell)) && !mostlyEan(filled);
+    })];
   if (amounts.length && !table.columns.includes(weight)) drawn = renameIn(drawn, weight, amounts[0]);
   const { design } = bind(drawn, table.columns, sample);
   const parts = design.parts.flatMap((part): Part[] => {

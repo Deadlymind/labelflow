@@ -8,6 +8,7 @@ import { type Guide, type Handle, moveBox, sizeBox } from "@/label/snap";
 import { LabelCanvas } from "@/ui/label-canvas";
 import { useSize } from "@/ui/use-size";
 import { figure, measure } from "@/ui/words";
+import { useZooming } from "./zooming";
 import "./stage.css";
 
 type Shown = { cells: readonly string[]; number: string };
@@ -44,7 +45,7 @@ type Props = {
 };
 
 type Press = { id: number; /** On the label, in mm. */ x: number; y: number; /** In the window. */ px: number; py: number; touch: boolean; add: boolean; from: Design };
-type Gesture = Press & ({ kind: "press"; part?: Part } | { kind: "move"; ids: ReadonlySet<string> } | { kind: "size"; part: Part; handle: Handle } | { kind: "band" } | { kind: "swipe" });
+type Gesture = Press & ({ kind: "press"; part?: Part } | { kind: "move"; ids: ReadonlySet<string> } | { kind: "size"; part: Part; handle: Handle } | { kind: "band" } | { kind: "swipe" } | { kind: "pan"; left: number; top: number });
 
 const useDrawing = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const nobody: ReadonlySet<string> = new Set();
@@ -73,6 +74,7 @@ export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onSc
   const side = small ? 26 : Math.min(150, width * 0.1);
   const fit = width && !waiting ? Math.max(0.4, Math.min((width - 2 * side) / w, (height - 2 * pad - (small ? 22 : 56)) / h, 15)) : 0;
   const scale = fit * zoom;
+  const zoomed = zoom > 1.001;
   const pitch = w * scale + (small ? 16 : 28);
   const way = rtl() ? -1 : 1;
   useEffect(() => onScale(scale), [onScale, scale]);
@@ -128,30 +130,22 @@ export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onSc
     if (strip.current) strip.current.style.transform = "";
   };
 
-  // Escape takes back what is being dragged. Pinching and Ctrl with the wheel zoom.
-  const latest = useRef({ stop, onZoom });
+  useZooming({ box, paper: label, scale, onZoom, onPinch: stop });
+
+  // Escape takes back what is being dragged.
+  const latest = useRef({ stop });
   useEffect(() => {
-    latest.current = { stop, onZoom };
+    latest.current = { stop };
   });
   useEffect(() => {
-    const element = box.current;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !gesture.current) return;
       event.stopPropagation();
       event.preventDefault();
       latest.current.stop();
     };
-    const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
-      event.preventDefault();
-      latest.current.onZoom(Math.exp(-event.deltaY / 240));
-    };
     window.addEventListener("keydown", key, true);
-    element?.addEventListener("wheel", wheel, { passive: false });
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      element?.removeEventListener("wheel", wheel);
-    };
+    return () => window.removeEventListener("keydown", key, true);
   }, []);
 
   const chosen = design.parts.filter((part) => selection.has(part.id));
@@ -191,7 +185,9 @@ export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onSc
         const ids = selection.has(part.id) ? selection : new Set([...(now.add ? selection : []), part.id]);
         if (ids !== selection) onSelect(ids);
         active = { ...now, kind: "move", ids };
-      } else active = now.touch ? { ...now, kind: "swipe" } : { ...now, kind: "band" };
+      } else if (!now.touch) active = { ...now, kind: "band" };
+      // A label that is larger than the screen is moved. One that fits makes room for the next.
+      else active = zoomed && box.current ? { ...now, kind: "pan", left: box.current.scrollLeft, top: box.current.scrollTop } : { ...now, kind: "swipe" };
       gesture.current = active;
     }
     const { from } = now;
@@ -216,6 +212,8 @@ export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onSc
       show(change(from, part.id, (one) => ({ ...one, ...next })));
     } else if (active.kind === "band") {
       setBand({ x: now.x + Math.min(0, dx), y: now.y + Math.min(0, dy), w: Math.abs(dx), h: Math.abs(dy) });
+    } else if (active.kind === "pan") {
+      box.current?.scrollTo(active.left - px, active.top - py);
     } else if (active.kind === "swipe" && strip.current) {
       strip.current.style.transform = `translateX(${px}px)`;
     }
@@ -258,9 +256,9 @@ export function Stage({ ready, labels, index, round, waiting, zoom, onZoom, onSc
       ref={box}
       className="stage"
       data-hold={selection.size ? "" : undefined}
-      data-zoomed={zoom > 1.001 ? "" : undefined}
+      data-zoomed={zoomed ? "" : undefined}
       // Zoomed in, the arrow keys scroll the label once it has the focus.
-      tabIndex={zoom > 1.001 ? 0 : undefined}
+      tabIndex={zoomed ? 0 : undefined}
       style={{ cursor: hover ? "move" : undefined }}
       onPointerDown={down}
       onPointerMove={move}

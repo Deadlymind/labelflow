@@ -18,6 +18,13 @@ describe("checking a label", () => {
     expect(inspect(prepare(design, columns), values("2000000000016"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "stop" })]);
   });
 
+  it("lets an empty code pass only where it may be left out", () => {
+    const optional = change(design, "code", (part) => ({ ...part, optional: true }) as typeof part);
+    expect(inspect(prepare(design, columns), values(""), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "stop" })]);
+    expect(inspect(prepare(optional, columns), values(" "), ruler)).toEqual([]);
+    expect(inspect(prepare(optional, columns), values("2000000000016"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "stop" })]);
+  });
+
   it("warns about bars that are too thin and text that spills", () => {
     const thin = change(design, "code", (part) => ({ ...part, w: 20 }));
     expect(inspect(prepare(thin, columns), values("2000000000015"), ruler)).toEqual([expect.objectContaining({ part: "code", weight: "look", values: { width: 0.19, needed: 0.264 } })]);

@@ -1,5 +1,6 @@
 // The document of the editor: a table, a design, a sheet and how to fill it.
 import { t } from "@/i18n";
+import { guideKinds, type Guides, marksOn } from "@/label/cutting";
 import { bind, type Design, newId, readDesign, resize } from "@/label/design";
 import { type Ready, prepare } from "@/label/draw";
 import { columnAt, type Numbering } from "@/label/fields";
@@ -27,7 +28,8 @@ export type Project = {
   /** A column with the number of copies for each row. */
   copiesFrom: string | null;
   numbering: Numbering;
-  cutLines: boolean;
+  /** Nothing as long as nobody has chosen. */
+  guides: Guides | null;
   query: string;
   sort: string | null;
   reverse: boolean;
@@ -57,7 +59,7 @@ export function newProject(design: TemplateId = "product", paper: Paper = "a4"):
     copies: 1,
     copiesFrom: null,
     numbering: { start: 1, step: 1, digits: 1 },
-    cutLines: false,
+    guides: null,
     query: "",
     sort: null,
     reverse: false,
@@ -75,6 +77,8 @@ export type Plan = Run & {
   shown: readonly Row[];
   free: readonly number[];
   sheets: number;
+  /** What helps to cut the labels out. */
+  guides: Guides;
   title: string;
 };
 
@@ -102,7 +106,7 @@ export function startWith(project: Project, id: TemplateId): Project {
 export const stillFree = (used: readonly number[], stock: Stock): readonly number[] => (used.length < placesOn(stock) ? used : []);
 
 /** Another sheet under the same design. */
-export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: stillFree(project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), stock), cutLines: stock.plain ? placesOn(stock) > 1 : false });
+export const onStock = (project: Project, stock: Stock): Project => ({ ...project, stock, chosen: true, used: stillFree(project.used.filter((place) => stock.id === project.stock.id && place < placesOn(stock)), stock), guides: null });
 
 /**
  * Another table under the same design. The design looks for its columns there, and what goes by a column stays
@@ -126,9 +130,18 @@ export function listingOf(project: Pick<Project, "query" | "sort" | "reverse" | 
   return { order, shown, ...jobsFor(shown, project.copies, from < 0 ? null : from, table.rows) };
 }
 
+/** Paper that has to be cut gets marks where its margin has room for them, and lines where it has not, until somebody chooses something else. */
+function guidesOf({ guides, stock }: Pick<Project, "guides" | "stock">): Guides {
+  const room = marksOn(stock).length > 0;
+  if (guides && (room || guides !== "marks")) return guides;
+  if (!stock.plain) return "none";
+  return room ? "marks" : placesOn(stock) > 1 ? "lines" : "none";
+}
+
 export function planOf(project: Project, table: Table, design: Design, listing: Listing): Plan {
   const free = freePlaces(project.stock, project.used);
-  return { table, design, ready: prepare(design, table.columns), ...listing, free, sheets: sheetsFor(listing.jobs.length, project.stock, free), title: project.name.trim() || titleFrom(table.name) || t("Labels") };
+  const guides = guidesOf(project);
+  return { table, design, ready: prepare(design, table.columns, guides === "marks"), ...listing, free, guides, sheets: sheetsFor(listing.jobs.length, project.stock, free), title: project.name.trim() || titleFrom(table.name) || t("Labels") };
 }
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -196,7 +209,8 @@ export function readProject(data: unknown): Project | undefined {
     copies: whole(data.copies, 1, 1000, 1),
     copiesFrom: typeof data.copiesFrom === "string" ? data.copiesFrom : null,
     numbering: { start: whole(numbering.start, -1e9, 1e9, plain.numbering.start), step: whole(numbering.step, -1e6, 1e6, 1), digits: whole(numbering.digits, 1, 12, 1) },
-    cutLines: data.cutLines === true,
+    // Until December 2026 there were only lines, on or off, and off was no choice.
+    guides: guideKinds.find((kind) => kind === data.guides) ?? (data.cutLines === true ? "lines" : null),
     query: "",
     sort: typeof data.sort === "string" ? data.sort : null,
     reverse: data.reverse === true,

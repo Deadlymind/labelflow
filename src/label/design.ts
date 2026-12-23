@@ -1,6 +1,7 @@
 // A label design: a size and the parts on it, from back to front. Lengths in mm, type in points.
 import type { CodeKind, Level } from "./codes";
 import { codeKinds, levels } from "./codes";
+import { mostlyEan } from "./codes/ean13";
 import { fieldsOf, missingFields, numberField, renameField } from "./fields";
 
 export const fonts = ["plain", "narrow", "serif", "hand", "mono", "stencil"] as const;
@@ -226,18 +227,16 @@ export const renameIn = (design: Design, from: string, to: string): Design => in
 const digits = /^[\d\s-]{8,20}$/;
 /**
  * Points a design at the columns of another table: first by name, then codes to
- * columns that hold codes, then in order. Returns what went where.
+ * columns that hold codes (article numbers before telephone numbers), then in order.
+ * Returns what went where.
  */
 export function bind(design: Design, columns: readonly string[], sample: readonly (readonly string[])[]): { design: Design; moved: { from: string; to: string }[] } {
   const wanted = missingFields(textsOf(design).join("\n"), columns);
   if (!wanted.length || !columns.length) return { design, moved: [] };
   const taken = new Set(columnsOf(design).filter((name) => !wanted.includes(name)).map((name) => name.toLocaleLowerCase()));
   const free = columns.filter((name) => !taken.has(name.toLocaleLowerCase()));
-  const holds = (name: string, test: RegExp) => {
-    const at = columns.indexOf(name);
-    const filled = sample.map((cells) => (cells[at] ?? "").trim()).filter(Boolean);
-    return filled.length > 0 && filled.every((cell) => test.test(cell));
-  };
+  const filled = (name: string) => sample.map((cells) => (cells[columns.indexOf(name)] ?? "").trim()).filter(Boolean);
+  const holds = (name: string, test: RegExp) => filled(name).length > 0 && filled(name).every((cell) => test.test(cell));
   const inCodes = new Set(design.parts.flatMap((part) => (part.kind === "code" ? fieldsOf(part.text) : [])).map((name) => name.toLocaleLowerCase()));
   const inBars = new Set(design.parts.flatMap((part) => (part.kind === "code" && part.code !== "qr" ? fieldsOf(part.text) : [])).map((name) => name.toLocaleLowerCase()));
   const moved: { from: string; to: string }[] = [];
@@ -246,7 +245,7 @@ export function bind(design: Design, columns: readonly string[], sample: readonl
     free.splice(free.indexOf(to), 1);
     moved.push({ from, to });
   };
-  for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|upc|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
+  for (const name of wanted.filter((one) => inCodes.has(one.toLocaleLowerCase()))) take(name, free.find((one) => mostlyEan(filled(one))) ?? free.find((one) => holds(one, digits)) ?? free.find((one) => /code|sku|ean|upc|gtin|barcode|id\b|no\.?$|nummer|number/i.test(one)));
   for (const name of wanted.filter((one) => !moved.some(({ from }) => from === one) && !inBars.has(one.toLocaleLowerCase()))) take(name, free.find((one) => !holds(one, digits)) ?? free[0]);
   // All at once, so that no column is renamed twice.
   const places = new Map(moved.map(({ from }, index) => [from, `\u0001${index}\u0001`]));

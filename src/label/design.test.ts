@@ -44,6 +44,11 @@ describe("templates", () => {
     expect(at(templateFor("price", size, { name: "", columns: ["EAN", "Item"], rows: rows(...slip) }), "code")).toMatchObject({ code: "ean13" });
     expect(at(templateFor("price", size, { name: "", columns: ["No.", "Item"], rows: rows(["200000000001", "Pencil"], ["200000000002", "Pen"]) }), "code")).toMatchObject({ code: "code128", text: "{No.}" });
     expect(at(templateFor("inventory", size, { name: "", columns: ["Room"], rows: rows(["Kitchen"]) }), "code")).toMatchObject({ code: "qr", text: "{Room}" });
+    // The short numbers of small packs are no amounts, and telephone numbers are no article numbers.
+    const sweets = templateFor("product", size, { name: "", columns: ["Sweet", "EAN", "Carton"], rows: rows(["Toffee", "96385074", "15400141288763"], ["Fudge", "73513537", "10012345000017"], ["Mint", "", ""]) });
+    expect(at(sweets, "code")).toMatchObject({ code: "ean13", text: "{EAN}" });
+    const maker = templateFor("product", size, { name: "", columns: ["Shop", "Phone", "Article"], rows: rows(["Rae", "0049 30 1234567", "4006381333931"], ["Dia", "0041 44 7654321", "2000000000015"]) });
+    expect(at(maker, "code")).toMatchObject({ code: "ean13", text: "{Article}" });
     // Nothing of the jam fair is left on anybody's certificate.
     const certificate = templateFor("certificate", { w: 297, h: 210 }, { name: "Course 7.csv", columns: ["Name", "Course"], rows: rows(["Rae", "First aid"]) });
     expect(JSON.stringify(certificate.parts)).not.toMatch(/jam fair|sticky|jar/i);
@@ -150,6 +155,9 @@ describe("designs", () => {
 
   it("refuse a file that is something else and mend odd values", () => {
     expect(readDesign({ hello: 1 })).toBeUndefined();
+    // A code that may be left out stays one, and none becomes one.
+    const code = (more: object) => readDesign({ w: 50, h: 30, parts: [{ kind: "code", code: "ean13", text: "{EAN}", ...more }] })?.parts[0];
+    expect([code({ optional: true }), code({ optional: "no" }), code({})].map((part) => part?.kind === "code" && part.optional)).toEqual([true, undefined, undefined]);
     expect(readDesign({ w: 50, h: 30, parts: [{ kind: "text", text: 5, size: 9999, colour: "red" }, { kind: "rocket" }, null] })?.parts).toEqual([expect.objectContaining({ kind: "text", text: "", size: 400, colour: "#1e1808" })]);
   });
 });

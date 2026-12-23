@@ -2,6 +2,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rtl, t } from "@/i18n";
 import { canvasPen, ruler } from "@/label/canvas";
+import { type Guides, marksOn, overAt } from "@/label/cutting";
 import { drawLabel, type Ready } from "@/label/draw";
 import { type Numbering, numberAt } from "@/label/fields";
 import { type Job, onSheet } from "@/label/place";
@@ -9,15 +10,17 @@ import { cornerOf, placesOn, type Stock } from "@/label/stock";
 import { millimetres, useFonts, usePictures } from "@/ui/label-canvas";
 import { useSize } from "@/ui/use-size";
 import { useLocale } from "@/use-locale";
+import { useZooming } from "./zooming";
 import "./sheet-view.css";
 
 /** Everything that decides what a sheet looks like. */
-type Print = { ready: Ready; stock: Stock; jobs: readonly Job[]; free: readonly number[]; numbering: Numbering; cutLines: boolean };
+type Print = { ready: Ready; stock: Stock; jobs: readonly Job[]; free: readonly number[]; numbering: Numbering; guides: Guides };
 type Props = Print & {
   used: readonly number[];
   sheet: number;
   sheets: number;
   zoom: number;
+  onZoom: (by: number) => void;
   onScale: (scale: number) => void;
   /** The label that is open in the other view. */
   current: number;
@@ -28,7 +31,7 @@ type Props = Print & {
 const useDrawing = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** The labels of one sheet, drawn by the code that writes the PDF. */
-const SheetCanvas = memo(function SheetCanvas({ ready, stock, jobs, free, numbering, cutLines, sheet, scale, blanks, leftwards }: Print & { sheet: number; scale: number; /** Draw the white labels too. */ blanks: boolean; leftwards: boolean }) {
+const SheetCanvas = memo(function SheetCanvas({ ready, stock, jobs, free, numbering, guides, sheet, scale, blanks, leftwards }: Print & { sheet: number; scale: number; /** Draw the white labels too. */ blanks: boolean; leftwards: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const fonts = useFonts();
   const pictures = usePictures();
@@ -47,15 +50,16 @@ const SheetCanvas = memo(function SheetCanvas({ ready, stock, jobs, free, number
     if (blanks && !stock.plain) for (const place of sheet ? Array.from({ length: placesOn(stock) }, (_, at) => at) : free) outline(place, "#ffffff", "#d9a544", 1 / scale);
     for (const { place, index } of onSheet(sheet, jobs.length, stock, free)) {
       const { x, y } = cornerOf(stock, place);
-      pen.turned(x, y, 0, () => drawLabel(pen, ready, { cells: jobs[index].row.cells, number: numberAt(numbering, index) }, ruler, leftwards));
-      if (cutLines) outline(place, null, "#8d8674", Math.max(0.1, 1 / scale));
+      pen.turned(x, y, 0, () => drawLabel(pen, ready, { cells: jobs[index].row.cells, number: numberAt(numbering, index) }, ruler, leftwards, guides === "marks" ? overAt(stock, place) : undefined));
+      if (guides === "lines") outline(place, null, "#8d8674", Math.max(0.1, 1 / scale));
     }
-  }, [ready, stock, jobs, free, numbering, cutLines, sheet, scale, blanks, leftwards, fonts, pictures]);
+    if (guides === "marks") for (const [from, to] of marksOn(stock)) pen.stroke(from, to, { colour: "#1e1808", thick: Math.max(0.15, 1 / scale), dash: "solid" });
+  }, [ready, stock, jobs, free, numbering, guides, sheet, scale, blanks, leftwards, fonts, pictures]);
   return <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />;
 });
 
 /** One sheet as it will come out of the printer, between the one before and the one after. On the first one, a click marks a place as used up. */
-export function SheetView({ used, sheet, sheets, zoom, onScale, current, onUse, onShow, onSheet: onGo, ...print }: Props) {
+export function SheetView({ used, sheet, sheets, zoom, onZoom, onScale, current, onUse, onShow, onSheet: onGo, ...print }: Props) {
   useLocale();
   const { stock, jobs, free } = print;
   const box = useRef<HTMLDivElement>(null);
@@ -73,6 +77,7 @@ export function SheetView({ used, sheet, sheets, zoom, onScale, current, onUse, 
   // The sheets before and after it lie beside it, unless there is no room to see them.
   const beside = zoom <= 1.001 && (width - page.w * scale) / 2 - gap > 18 ? [-1, 1].filter((by) => sheet + by >= 0 && sheet + by < sheets) : [];
   useEffect(() => onScale(scale), [onScale, scale]);
+  useZooming({ box, paper, scale, onZoom });
 
   const before = useRef(sheet);
   // biome-ignore lint/correctness/useExhaustiveDependencies: it slides when another sheet comes to the front, and never else
