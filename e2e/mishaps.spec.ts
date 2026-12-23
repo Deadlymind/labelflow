@@ -115,6 +115,26 @@ test("says what a spreadsheet hides, and which of two tables it opens", async ({
   await expect(cell(page, "Price", 2)).toHaveValue("");
 });
 
+test("the bar over the table keeps its height and its buttons beside the panel, in long languages too", async ({ page }) => {
+  const crew = xlsx.utils.aoa_to_sheet([["Name"], ["Ida Holm"], ["Ole Berg"]]);
+  const room = () => page.locator(".source-bar").evaluate((bar: HTMLElement) => ({ high: bar.offsetHeight > 90, over: bar.scrollWidth - bar.clientWidth }));
+  for (const lang of ["fr", "nl", "ja", "bn"]) {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openEditor(page, `/editor/?lang=${lang}`);
+    for (const sheets of [1, 2]) {
+      if (sheets > 1) {
+        await files(page).setInputFiles(workbook("Crew.xlsx", { Harbour: crew, Lighthouse: crew }));
+        await expect(page.locator(".bar-select")).toBeVisible();
+      }
+      for (const width of [870, 960, 1024, 1100]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(room, `${lang}, ${sheets} sheets, ${width} px`).toEqual({ high: false, over: 0 });
+      }
+    }
+    if (lang === "fr") await shoot(page, "app-bar-sheets");
+  }
+});
+
 test("a later picture takes the place of an older one with the same name, for good", async ({ page }) => {
   const plain = (name: string, colour: [number, number, number]) => png(60, 60, () => [...colour, 255], name);
   const [green, blue] = [[31, 111, 74], [29, 79, 145]] as [number, number, number][];

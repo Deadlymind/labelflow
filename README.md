@@ -25,6 +25,12 @@ Twenty languages, light and dark, on phones too.
 
 There is no server behind it, no account and no tracking. Files are read, labels are drawn and PDFs are written on the device. The work in progress stays in the storage of the browser; the privacy page lists it and clears it.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/labelflow/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
+The classic design keeps a table only while its page is open. Once there is work on that page, the button opens this design in a new tab.
+
 ## How it is built
 
 A static [Next.js](https://nextjs.org) site in strict TypeScript. The only library in the tool itself is SheetJS, which loads in a worker when somebody opens a workbook.
@@ -48,4 +54,4 @@ npm run check      # lint, types, unit tests and a production build
 npm run e2e        # browser tests against the built site
 ```
 
-`npm run build` writes the whole site to `out/`. A push to `main` checks it and publishes it.
+`npm run build` writes the whole site to `out/`. A push to `main` builds both designs, tries them in a browser and publishes them.

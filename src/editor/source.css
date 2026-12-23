@@ -6,6 +6,7 @@
   background: var(--panel);
 }
 .source-bar {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -26,7 +27,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 14px;
-  min-width: 0;
+  min-width: 88px;
   margin-inline-end: auto;
 }
 .source-name h2 {
@@ -117,6 +118,32 @@
   width: 40px;
   padding: 0;
 }
+/* Beside the panel the words of some languages want more room than there is. The menu at the end of the bar can paste a table as well. */
+@container (max-width: 800px) {
+  .bar-select ~ .bar-paste {
+    display: none;
+  }
+}
+@container (max-width: 640px) {
+  .bar-paste {
+    display: none;
+  }
+  .bar-select ~ .bar-button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 560px) {
+  .source-name {
+    min-width: 80px;
+  }
+  .bar-button {
+    padding-inline: 8px;
+  }
+}
 @media (max-width: 620px) {
   /* Searching gets the room. The rest is one sign wide. */
   .source-bar {
@@ -125,6 +152,7 @@
   }
   .source-name {
     flex: none;
+    min-width: 0;
     max-width: 32%;
     margin-inline-end: 8px;
   }
